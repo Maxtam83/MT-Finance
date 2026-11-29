@@ -12,7 +12,8 @@ export function InfoList({ items }: { items: readonly InfoItem[] }) {
       {items.map(({ term, value }) => (
         <div key={term} className="contents">
           <dt className="text-muted-foreground">{term}</dt>
-          <dd className="min-w-0 truncate font-medium">{value}</dd>
+          {/* Une valeur passe à la ligne : une adresse doit rester lisible en entier. */}
+          <dd className="min-w-0 font-medium wrap-anywhere">{value}</dd>
         </div>
       ))}
     </dl>

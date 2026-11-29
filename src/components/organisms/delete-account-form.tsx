@@ -42,13 +42,13 @@ export function DeleteAccountForm({
     >
       <input type="hidden" name="accountId" value={accountId} />
       <p className="text-sm">
-        Cette suppression est définitive : le compte, ses transactions, ses valorisations et les
+        Cette suppression est définitive&nbsp;: le compte, ses transactions, ses valorisations et les
         règles qui le visent seront effacés. Pour le masquer sans rien perdre, archivez-le.
       </p>
       <FormField
         id={`delete-account-${accountId}`}
         name="confirmation"
-        label={`Pour confirmer, saisissez « ${accountName} »`}
+        label={`Pour confirmer, saisissez «\u00a0${accountName}\u00a0»`}
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
         required
