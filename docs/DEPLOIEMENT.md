@@ -130,7 +130,7 @@ https://<domaine>/api/auth/callback/google
 - [ ] Les journaux Vercel ne contiennent pas le message `could not determine a client IP`. S'il apparaît, tous les visiteurs partagent le même compteur : corrigez avant d'ouvrir l'accès.
 - [ ] Une demande de compte joint n'ouvre aucun accès avant la validation de la personne invitée (à vérifier quand la création de comptes existera).
 - [ ] La police et les thèmes sombre et clair s'affichent correctement.
-- [ ] Une passkey peut être ajoutée puis utilisée pour se connecter. **Ce parcours n'a pas encore été testé avec un véritable appareil.**
+- [ ] Une passkey peut être ajoutée depuis les Paramètres (roue crantée) puis utilisée pour se connecter. **Ce parcours n'a pas encore été testé avec un véritable appareil.**
 - [ ] L'application s'installe sur mobile et s'ouvre sans la barre du navigateur.
 - [ ] L'icône installée montre le logo en entier, et l'animation d'ouverture se joue puis disparaît. **Ni l'icône installée ni l'animation n'ont encore été essayées sur un téléphone.**
 - [ ] Sur iPhone (Safari), le « T » se trace en entier pendant l'animation, sans morceau manquant à la fin. **Safari n'a pas été testé.**

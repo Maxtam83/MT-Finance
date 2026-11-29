@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AccessManagementCard } from "@/components/organisms/access-management-card";
 import { AccountCard } from "@/components/organisms/account-card";
+import { AccountIdentityCard } from "@/components/organisms/account-identity-card";
 import { AccountsSection } from "@/components/organisms/accounts-section";
 import { AppSidebar } from "@/components/organisms/app-sidebar";
 import { BottomNav } from "@/components/organisms/bottom-nav";
@@ -11,7 +12,6 @@ import { LoginCard } from "@/components/organisms/login-card";
 import { MobileHeader } from "@/components/organisms/mobile-header";
 import { PasskeyCard } from "@/components/organisms/passkey-card";
 import { ReceivedRequestsSection } from "@/components/organisms/received-requests-section";
-import { SessionCard } from "@/components/organisms/session-card";
 import { ShareAccountForm } from "@/components/organisms/share-account-form";
 import { SignInPanel } from "@/components/organisms/sign-in-panel";
 import { SplashScreen } from "@/components/organisms/splash-screen";
@@ -23,10 +23,11 @@ const mocks = vi.hoisted(() => ({
   passkey: vi.fn(),
   addAllowedEmail: vi.fn(),
   requestJointAccount: vi.fn(),
+  pathname: { current: "/comptes" },
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/comptes",
+  usePathname: () => mocks.pathname.current,
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "dark", setTheme: vi.fn() }) }));
@@ -72,7 +73,9 @@ const sentFields = (action: ReturnType<typeof vi.fn>) =>
   Object.fromEntries((action.mock.calls[0]?.[1] as FormData).entries());
 
 beforeEach(() => {
-  for (const mock of Object.values(mocks)) mock.mockReset();
+  for (const mock of Object.values(mocks)) {
+    if ("mockReset" in mock) mock.mockReset();
+  }
 });
 
 describe("liste blanche", () => {
@@ -239,6 +242,56 @@ describe("navigation", () => {
   });
 });
 
+describe("accès aux paramètres", () => {
+  beforeEach(() => {
+    mocks.pathname.current = "/comptes";
+  });
+
+  /** Affiche les deux emplacements de la roue crantée : menu latéral et en-tête mobile. */
+  const renderBoth = () =>
+    render(
+      <>
+        <AppSidebar isAdmin email="a@x.fr" pendingRequestCount={0} />
+        <MobileHeader />
+      </>,
+    );
+
+  test("se fait par une roue crantée sur ordinateur et sur mobile, hors des rubriques", () => {
+    renderBoth();
+
+    const links = screen.getAllByRole("link", { name: "Paramètres" });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute("href", "/parametres");
+      expect(link).not.toHaveAttribute("aria-current");
+      expect(link.closest("nav")).toBeNull();
+    }
+  });
+
+  test("signale que la page des paramètres est affichée", () => {
+    mocks.pathname.current = "/parametres";
+
+    renderBoth();
+
+    for (const link of screen.getAllByRole("link", { name: "Paramètres" })) {
+      expect(link).toHaveAttribute("aria-current", "page");
+    }
+    // La valeur est remise en place pour les tests suivants.
+    mocks.pathname.current = "/comptes";
+  });
+
+  test.each([
+    [true, "ADMIN"],
+    [false, "USER"],
+  ])("affiche le rôle près de l'email dans le menu latéral (%s)", (isAdmin, role) => {
+    render(<AppSidebar isAdmin={isAdmin} email="a@x.fr" pendingRequestCount={0} />);
+
+    const email = screen.getByText("a@x.fr");
+    expect(email).toHaveAttribute("title", "a@x.fr");
+    expect(email.parentElement).toHaveTextContent(`a@x.fr${role}`);
+  });
+});
+
 describe("demandes en attente dans la navigation", () => {
   test("sont signalées sur « Comptes » seulement, sur ordinateur et sur mobile", () => {
     render(
@@ -268,9 +321,9 @@ describe("animation d'ouverture", () => {
   });
 });
 
-describe("cartes d'accueil", () => {
-  test.each(["ADMIN" as const, "USER" as const])("rappelle le rôle %s", (role) => {
-    render(<SessionCard email="a@x.fr" role={role} />);
+describe("cartes des paramètres", () => {
+  test.each(["ADMIN" as const, "USER" as const])("rappelle le compte et le rôle %s", (role) => {
+    render(<AccountIdentityCard email="a@x.fr" role={role} />);
 
     expect(screen.getByText(role)).toBeInTheDocument();
     expect(screen.getByText("a@x.fr")).toBeInTheDocument();

@@ -120,7 +120,7 @@ Relancez `npm install` puis `npm run db:setup` : les nouvelles migrations sont a
 
 1. Connectez-vous avec GitHub ou Google : le compte `ADMIN_EMAIL` reçoit le rôle `ADMIN`.
 2. Dans **Administration**, autorisez les adresses des autres personnes.
-3. Sur le **Dashboard**, ajoutez si vous le souhaitez une passkey pour les connexions suivantes.
+3. Dans les **Paramètres** (roue crantée), ajoutez si vous le souhaitez une passkey pour les connexions suivantes.
 
 ## Variables d'environnement
 
@@ -235,6 +235,15 @@ Il reprend l'identité de [maxime-tamarin.fr](https://maxime-tamarin.fr) ; tous 
 
 Le thème **sombre** est celui du site et s'affiche par défaut. Le thème **clair** en est dérivé : le site n'en propose pas, et le bleu y est assombri pour rester lisible.
 
+### Paramètres du compte
+
+La page `/parametres` regroupe les réglages du compte connecté (les passkeys pour l'instant). Elle s'ouvre par une **roue crantée** placée près du compte, et non par une rubrique du menu :
+
+| Écran | Roue crantée | Email et rôle |
+|---|---|---|
+| Ordinateur (768 px et plus) | En bas du menu latéral, à côté du bouton de thème | Juste au-dessus de la roue |
+| Mobile | Dans l'en-tête, à côté du bouton de thème | En tête de la page Paramètres |
+
 ### Logo et animation d'ouverture
 
 | Élément | Fichier |
@@ -331,6 +340,7 @@ En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 dem
 | Risque | Pourquoi il reste | Ce qui le limite ou le traiterait |
 |---|---|---|
 | La personne qui détient `ENCRYPTION_KEY` et l'accès à la base peut tout déchiffrer | Le serveur chiffre avec une clé unique ; y remédier demanderait de refondre le chiffrement | Limiter qui détient ces secrets ; des clés par utilisateur demanderaient une autre conception |
+| Une passkey ne peut être ni consultée ni supprimée dans l'application : celle d'un appareil perdu ou volé reste enregistrée | Seul l'ajout existe | Retirer l'adresse de la liste blanche bloque la personne. Sinon, supprimer la ligne dans la table `Passkey` et ses sessions dans la table `Session`. **À traiter :** liste et suppression des passkeys dans les Paramètres |
 | La personne invitée à un compte joint n'est pas notifiée par email | Choix actuel : aucun service d'envoi d'email | Pastille sur « Comptes » et alerte sur l'accueil ; prévenir la personne directement |
 | Sur un compte joint, une règle ou une saisie pourrait poser un tag privé de la personne non référente | Les règles et la saisie des tags n'existent pas encore | **Au lot « Règles & Tags » :** n'appliquer que les règles du référent et refuser tout tag qui ne lui appartient pas |
 | La limite de débit n'arrête pas un afflux massif de requêtes, qui consomme aussi le quota de la base | L'application ne peut agir qu'après avoir reçu la requête | En complément, au déploiement, une règle du pare-feu Vercel sur `/api/auth/*` |

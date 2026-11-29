@@ -9,6 +9,7 @@ import ImportPage from "@/app/(app)/import/page";
 import InvestmentsPage from "@/app/(app)/investissements/page";
 import AppLayout from "@/app/(app)/layout";
 import DashboardPage from "@/app/(app)/page";
+import SettingsPage from "@/app/(app)/parametres/page";
 import RulesPage from "@/app/(app)/regles/page";
 import LoginPage from "@/app/(auth)/login/page";
 import RootLayout, { viewport } from "@/app/layout";
@@ -130,6 +131,7 @@ describe("pages protégées", () => {
     ["Import", ImportPage],
     ["Investissements", InvestmentsPage],
     ["Dashboard", DashboardPage],
+    ["Paramètres", SettingsPage],
   ])("« %s » exige une session avant de s'afficher", async (title, Page) => {
     render(await Page());
 
@@ -137,13 +139,22 @@ describe("pages protégées", () => {
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
   });
 
-  test.each([AccountsPage, RulesPage, ImportPage, InvestmentsPage, DashboardPage, AppLayout])(
+  test.each([
+    AccountsPage,
+    RulesPage,
+    ImportPage,
+    InvestmentsPage,
+    DashboardPage,
+    SettingsPage,
+    AppLayout,
+  ])(
     "n'affichent rien quand la session est refusée",
     async (Page) => {
       mocks.requireAuth.mockRejectedValue(new RedirectSignal("/login"));
 
       await expect(Page({ children: null })).rejects.toBeInstanceOf(RedirectSignal);
       expect(mocks.listAccountSummaries).not.toHaveBeenCalled();
+      expect(mocks.passkeyCount).not.toHaveBeenCalled();
     },
   );
 
@@ -171,7 +182,27 @@ describe("pages protégées", () => {
     render(await DashboardPage());
 
     expect(screen.getByRole("alert")).toHaveTextContent("attend votre validation");
+  });
+
+  test("ne montre plus ni la session ni les passkeys sur l'accueil", async () => {
+    render(await DashboardPage());
+
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByText("a@x.fr")).not.toBeInTheDocument();
+    expect(mocks.passkeyCount).not.toHaveBeenCalled();
+  });
+
+  test("regroupe dans les paramètres le compte, réservé au mobile, et ses seules passkeys", async () => {
+    mocks.passkeyCount.mockResolvedValue(2);
+
+    render(await SettingsPage());
+
     expect(mocks.passkeyCount).toHaveBeenCalledWith({ where: { userId: "u1" } });
+    expect(screen.getByText("Passkeys enregistrées : 2.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ajouter une passkey" })).toBeInTheDocument();
+    const account = screen.getByRole("heading", { name: "Compte" }).closest("[data-slot='card']");
+    expect(account).toHaveClass("md:hidden");
+    expect(account).toHaveTextContent("a@x.frUSER");
   });
 
   test.each([
