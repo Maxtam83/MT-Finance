@@ -15,6 +15,11 @@ export function formatDateTime(date: Date): string {
   return DATE_TIME_FORMAT.format(date);
 }
 
+/** Nombre suivi de son nom, accordé : « 1 règle », « 3 règles ». */
+export function countLabel(count: number, noun: string): string {
+  return `${count} ${noun}${count > 1 ? "s" : ""}`;
+}
+
 // « en-CA » écrit les dates au format AAAA-MM-JJ.
 const ISO_DAY_IN_PARIS = new Intl.DateTimeFormat("en-CA", {
   year: "numeric",

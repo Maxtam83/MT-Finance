@@ -17,7 +17,7 @@ export interface NavItem {
   adminOnly?: boolean;
 }
 
-export const RULES_PATH = "/regles";
+export const RULES_PATH = "/regles-tags";
 
 /** Les paramètres s'ouvrent par la roue crantée : ce n'est pas une rubrique du menu. */
 export const SETTINGS_PATH = "/parametres";
