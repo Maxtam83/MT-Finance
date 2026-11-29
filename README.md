@@ -2,7 +2,9 @@
 
 Application web de gestion de finances personnelles et de patrimoine : interface complète sur ordinateur, PWA synthétique sur mobile.
 
-**Lot 1 (socle) :** base de données, chiffrement AES-256-GCM, authentification sur liste blanche, administration des accès, compte joint à double validation et dissoluble par chacun, protections de sécurité et manifeste PWA. La création de comptes n'existe pas encore ; les sections Règles & Tags, Import et Investissements sont des pages d'attente.
+**Lot 1 (socle) :** base de données, chiffrement AES-256-GCM, authentification sur liste blanche, administration des accès, compte joint à double validation et dissoluble par chacun, protections de sécurité et manifeste PWA.
+
+**Lot 2 (référentiel) :** [comptes, tags et moteur de règles](#comptes-tags-et-règles). Les transactions arriveront avec l'import : jusque-là, aucune règle n'a d'opération passée à mettre à jour. Les sections Import et Investissements sont des pages d'attente.
 
 - Mise en production : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)
 - Sécurité et risques connus : [Sécurité](#sécurité)
@@ -121,6 +123,7 @@ Relancez `npm install` puis `npm run db:setup` : les nouvelles migrations sont a
 1. Connectez-vous avec GitHub ou Google : le compte `ADMIN_EMAIL` reçoit le rôle `ADMIN`.
 2. Dans **Administration**, autorisez les adresses des autres personnes.
 3. Dans les **Paramètres** (roue crantée), ajoutez si vous le souhaitez une passkey pour les connexions suivantes.
+4. Créez vos comptes dans **Comptes**, puis vos tags et vos règles dans **Règles & Tags**.
 
 ## Variables d'environnement
 
@@ -160,7 +163,7 @@ Elles sont validées au démarrage : l'application refuse de démarrer si une va
 | Dossier | Contenu |
 |---|---|
 | `tests/unit/` | Logique pure, chiffrement, validation, configuration |
-| `tests/integration/` | Authentification, contrôles d'accès, Server Actions, compte joint, migrations, sur des bases SQLite jetables |
+| `tests/integration/` | Authentification, contrôles d'accès, Server Actions, comptes, tags, moteur de règles, compte joint, migrations, sur des bases SQLite jetables |
 | `tests/ui/` | Composants, gabarits et pages (Testing Library, jsdom) |
 
 Les réponses de GitHub sont simulées : aucun test n'appelle un service externe et aucun identifiant réel n'est nécessaire. Le rapport détaillé est écrit dans `coverage/`.
@@ -201,13 +204,69 @@ src/
   actions/              Server Actions
   components/           atoms/, molecules/, organisms/, templates/
   hooks/                hooks React
-  providers/            fournisseurs de contexte (thème)
-  lib/                  env, crypto, prisma, auth/, joint-accounts/, security/, validations/
+  providers/            fournisseurs de contexte (thème, messages de confirmation)
+  lib/                  env, crypto, prisma, money, accounts/, tags/, rules/, auth/, joint-accounts/,
+                        passkeys/, security/, validations/
   proxy.ts              politique de sécurité du contenu des pages
   instrumentation.ts    validation de l'environnement au démarrage
 tests/                  unit/, integration/, ui/, helpers/
 docs/                   documentation de mise en production
 ```
+
+## Comptes, tags et règles
+
+### Comptes (`/comptes`)
+
+| Réglage | Détail |
+|---|---|
+| Nom | Obligatoire, 80 caractères au plus, chiffré en base |
+| Type | Courant, Professionnel, Épargne, PEA, PEE ou Cryptoactifs |
+| Périmètre | Personnel ou Professionnel (il servira à la bascule du futur tableau de bord) |
+| Solde initial | En euros, négatif possible. Obligatoire pour les comptes courant, professionnel et d'épargne. Enregistré en centimes, jusqu'à 21 474 836,47 € |
+| Date de départ | Entre 1970 et aujourd'hui |
+
+- **Identifiant :** affiché sur chaque compte, avec un bouton de copie. C'est une simple référence : le connaître ne donne aucun accès, et l'administrateur n'en fait rien.
+- **Droits :** seul le propriétaire modifie, archive ou supprime. La personne invitée d'un compte joint consulte le compte et peut le quitter.
+- **Archivage :** le compte passe à `isActive = false`, sans rien effacer, et peut être réactivé. Les demandes de partage en attente sont annulées. **Les futurs calculs devront ignorer les comptes archivés.**
+- **Suppression définitive :** la personne saisit le nom du compte. Elle est refusée tant que le compte est partagé : le propriétaire arrête d'abord le partage. Elle efface aussi les transactions, les positions, les valorisations, les demandes de partage et les règles visant ce compte.
+
+### Tags (`/regles-tags`, onglet Tags)
+
+Un tag a un nom (unique pour vous, sans tenir compte des majuscules), une couleur `#rrggbb` et une nature :
+
+| Nature | Usage |
+|---|---|
+| Essentiel (`ESSENTIAL`) | Dépenses contraintes : loyer, courses, factures |
+| Plaisir (`PLEASURE`) | Dépenses libres : sorties, loisirs, restaurants |
+| Professionnel (`PRO`) | Activité indépendante |
+| Revenu (`INCOME`) | Salaires, factures encaissées, remboursements |
+
+Supprimer un tag retire seulement l'étiquette : les transactions et les règles sont conservées, sans recalcul immédiat. Une règle qui n'avait que ce tag est marquée **Sans effet**.
+
+### Moteur de règles (`/regles-tags`, onglet Règles)
+
+Une règle cherche un **mot-clé** (2 à 100 caractères) dans le libellé bancaire, sur tous les comptes ou sur un seul, puis pose un **tag**, un **libellé de substitution**, ou les deux.
+
+- **Recherche :** texte littéral (jamais une expression régulière), sans tenir compte des majuscules, des accents ni des espaces répétées : `peage` reconnaît `PÉAGE`.
+- **Priorité :** la règle la plus haute est la plus prioritaire ; une nouvelle règle se place en bas. Chaque action vient de la première règle qui la définit : une règle peut renommer pendant qu'une autre pose le tag.
+- **Corrections manuelles :** une transaction marquée `isManualEdit` n'est jamais modifiée.
+
+Chaque changement s'applique aussitôt au passé, comptes archivés compris, et annonce le nombre de transactions réellement modifiées :
+
+| Changement | Transactions recalculées |
+|---|---|
+| Création | Celles que la règle reconnaît |
+| Modification | Celles que reconnaît l'ancienne ou la nouvelle version |
+| Suppression | Celles qu'elle reconnaissait |
+| Monter ou descendre | Celles que reconnaît l'une des deux règles échangées |
+
+**Recalculer** signifie appliquer toutes vos règles : une transaction qu'aucune ne reconnaît plus perd son tag et son libellé de substitution. Corriger un mot-clé trop large répare ainsi l'historique. Le libellé bancaire d'origine n'est jamais modifié.
+
+Les libellés et les mots-clés étant chiffrés, la base ne peut pas les chercher : le serveur déchiffre et compare les transactions par lots de 500.
+
+> **Convention à respecter aux prochains lots.** Tant que `isManualEdit` vaut `false`, le tag et le libellé de substitution d'une transaction viennent uniquement des règles, qui peuvent les réécrire. La saisie manuelle et l'import devront :
+> - passer `isManualEdit` à `true` dès qu'une personne choisit elle-même un tag ou un libellé ;
+> - catégoriser les nouvelles opérations avec `resolveOutcome` (`src/lib/rules/matching.ts`) et les seules règles du référent du compte.
 
 ## Interface
 
@@ -344,9 +403,21 @@ Ensuite, **chacun peut mettre fin au partage seul** : la personne invitée quitt
 | Voir les tags privés de l'autre personne | À la validation, les tags de la personne non référente sont détachés des opérations, après avertissement des deux personnes |
 | Ne plus pouvoir retirer son accord | Départ ou arrêt du partage à tout moment, avec effet immédiat |
 
-Un compte joint utilise les tags d'une seule personne, le **référent** (`Account.tagOwnerId`), choisi dans la demande. Les droits de chacun sur les tags seront appliqués avec le lot « Règles & Tags ».
+Un compte joint utilise les tags d'une seule personne, le **référent** (`Account.tagOwnerId`), choisi dans la demande. **Seules les règles du référent s'appliquent à ce compte.** Les règles de l'autre personne y restent sans effet, y compris ses règles globales, et elle ne peut pas en créer qui le visent ; ses anciennes règles propres à ce compte sont marquées **Inactive**. Au changement de référent, rien n'est recalculé automatiquement : le nouveau référent réenregistre une règle pour l'appliquer au passé.
 
 **À la fin du partage,** la personne invitée perd l'accès et le compte redevient personnel. Ses tags sont détachés des opérations du compte et ses règles limitées à ce compte sont supprimées. Les tags eux-mêmes, les opérations et les autres règles sont conservés. Les tags détachés, à l'activation comme à la fin du partage, ne sont pas rétablis.
+
+### Comptes, tags et règles
+
+| Risque | Protection |
+|---|---|
+| Lire ou modifier le compte, le tag ou la règle d'une autre personne | Chaque Server Action appelle `requireAuth()` et chaque requête filtre sur la personne de la session. Les identifiants de tag et de compte reçus d'un formulaire sont vérifiés |
+| Poser un tag privé sur un compte joint | Seules les règles du référent s'y appliquent. La condition est répétée dans chaque écriture, même si le référent change pendant le calcul |
+| Écraser une correction faite pendant un calcul | L'écriture exige `isManualEdit = false` |
+| Supprimer le compte vu par l'autre personne | Suppression refusée tant que le compte est partagé, vérifiée aussi au moment de l'effacement |
+| Suppression par erreur | Saisie du nom du compte, vérifiée par le serveur ; l'archivage est proposé à la place |
+| Injection par le mot-clé ou la couleur | Le mot-clé est cherché comme un texte, jamais comme une expression régulière ; la couleur doit être un code `#rrggbb` |
+| Lire les libellés ou les règles dans la base | Noms de comptes, mots-clés et libellés chiffrés ; deux libellés identiques donnent des valeurs différentes |
 
 ### Limite de débit
 
@@ -377,7 +448,10 @@ En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 dem
 |---|---|---|
 | La personne qui détient `ENCRYPTION_KEY` et l'accès à la base peut tout déchiffrer | Le serveur chiffre avec une clé unique ; y remédier demanderait de refondre le chiffrement | Limiter qui détient ces secrets ; des clés par utilisateur demanderaient une autre conception |
 | La personne invitée à un compte joint n'est pas notifiée par email | Choix actuel : aucun service d'envoi d'email | Pastille sur « Comptes » et alerte sur l'accueil ; prévenir la personne directement |
-| Sur un compte joint, une règle ou une saisie pourrait poser un tag privé de la personne non référente | Les règles et la saisie des tags n'existent pas encore | **Au lot « Règles & Tags » :** n'appliquer que les règles du référent et refuser tout tag qui ne lui appartient pas |
+| La saisie ou l'import à venir pourraient poser un tag privé sur un compte joint, ou être écrasés par une règle | Ces écritures n'existent pas encore | **Aux prochains lots :** respecter la [convention du moteur de règles](#moteur-de-règles-regles-tags-onglet-règles) et refuser tout tag qui n'appartient pas au référent |
+| Au changement de référent (activation ou fin d'un compte joint), les libellés de substitution posés par les règles de l'ancien référent restent visibles par l'autre personne | Seuls les tags sont détachés à ces moments | Ne rien écrire de privé dans un libellé d'un compte partagé. **À traiter :** recalculer alors les transactions non corrigées avec les règles du nouveau référent |
+| Les montants, les dates, les types de compte et les noms des tags sont en clair dans la base | Choix du schéma : les calculs et les tris en ont besoin | Limiter l'accès à la base ; ne rien écrire de sensible dans un nom de tag |
+| Une règle très large sur un long historique peut dépasser la durée permise à une fonction Vercel | Chaque transaction doit être déchiffrée, et chaque nouveau libellé rechiffré | Réenregistrer la règle termine le travail sans risque. À mesurer avec l'import ; au besoin, traiter le recalcul en tâche de fond |
 | La limite de débit n'arrête pas un afflux massif de requêtes, qui consomme aussi le quota de la base | L'application ne peut agir qu'après avoir reçu la requête | En complément, au déploiement, une règle du pare-feu Vercel sur `/api/auth/*` |
 
 ### Dépôt public
