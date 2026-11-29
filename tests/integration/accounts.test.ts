@@ -254,6 +254,50 @@ describe("archivage", () => {
   });
 });
 
+describe("compte partageable", () => {
+  const find = (accountId: string, who: "alice" | "mallory" = "alice", now?: Date) =>
+    queries.findShareableAccount(people[who].id, accountId, now);
+  /** Envoie une demande de partage au nom d'alice. */
+  const invite = (accountId: string) =>
+    joint.createJointRequest(people.alice, {
+      accountId,
+      inviteeEmail: people.mallory.email,
+      tagOwner: "REQUESTER",
+    });
+
+  test("ne donne que le nom du compte, à son seul propriétaire", async () => {
+    const accountId = await seedAccount();
+
+    expect(await find(accountId)).toEqual({ id: accountId, name: "Compte commun" });
+    expect(await find(accountId, "mallory")).toBeNull();
+    expect(await find("inconnu")).toBeNull();
+  });
+
+  test("écarte un compte archivé", async () => {
+    const accountId = await seedAccount();
+    await service.archiveOwnedAccount(people.alice.id, accountId);
+
+    expect(await find(accountId)).toBeNull();
+  });
+
+  test("écarte un compte déjà joint, pour le propriétaire comme pour le membre", async () => {
+    const accountId = await seedAccount();
+    await addGuest(accountId);
+
+    expect(await find(accountId)).toBeNull();
+    expect(await find(accountId, "mallory")).toBeNull();
+  });
+
+  test("écarte un compte dont une demande attend, jusqu'à son expiration", async () => {
+    const accountId = await seedAccount();
+    await invite(accountId);
+    const nextMonth = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+    expect(await find(accountId)).toBeNull();
+    expect(await find(accountId, "alice", nextMonth)).not.toBeNull();
+  });
+});
+
 describe("suppression définitive", () => {
   test("efface le compte et tout son historique, et rien d'autre", async () => {
     const accountId = await seedAccount();

@@ -2,7 +2,7 @@ import { Badge } from "@/components/atoms/badge";
 import { CancelRequestButton } from "@/components/molecules/cancel-request-button";
 import { EndSharingButton } from "@/components/molecules/end-sharing-button";
 import { InfoList } from "@/components/molecules/info-list";
-import { ShareAccountForm } from "@/components/organisms/share-account-form";
+import { ShareAccountLauncher } from "@/components/organisms/share-account-launcher";
 import { formatDate } from "@/lib/format";
 import type { AccountSummary } from "@/lib/joint-accounts/queries";
 
@@ -40,12 +40,5 @@ export function AccountSharing({ account }: { account: AccountSummary }) {
   // Un compte archivé ne se partage pas.
   if (!isOwner || !isActive) return null;
 
-  return (
-    <details className="w-full">
-      <summary className="cursor-pointer font-medium text-brand">Transformer en compte joint</summary>
-      <div className="mt-4">
-        <ShareAccountForm accountId={id} />
-      </div>
-    </details>
-  );
+  return <ShareAccountLauncher accountId={id} accountName={account.name} />;
 }

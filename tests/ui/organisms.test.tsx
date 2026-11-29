@@ -163,7 +163,9 @@ describe("cartes de compte", () => {
   test("propose le partage au propriétaire d'un compte personnel", () => {
     render(<AccountCard account={account} today={TODAY} />);
 
-    expect(screen.getByText("Transformer en compte joint")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Transformer en compte joint" }),
+    ).toBeInTheDocument();
   });
 
   test("ne propose rien à qui n'est pas propriétaire", () => {
