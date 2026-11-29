@@ -86,7 +86,7 @@ describe("création et modification d'un tag", () => {
       color: "#00aa00",
       nature: "INCOME",
     });
-    expect(screen.queryByLabelText("Nom du tag")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   test("ne reporte sur le sélecteur qu'un code complet", async () => {
@@ -112,6 +112,7 @@ describe("création et modification d'un tag", () => {
 
     await user.click(screen.getByRole("button", { name: "Modifier le tag Restaurant" }));
     await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Modifier le tag Restaurant" }));
     expect(screen.getByLabelText("Nom du tag")).toHaveValue("Restaurant");
     expect(screen.getByLabelText("Nature")).toHaveValue("PLEASURE");
@@ -134,6 +135,7 @@ describe("suppression d'un tag", () => {
     renderPanel([tag]);
 
     await user.click(screen.getByRole("button", { name: "Supprimer le tag Restaurant" }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/^«\sRestaurant\s»$/);
     expect(screen.getByText(/retirée de 3 transactions/)).toBeInTheDocument();
     expect(mocks.deleteTag).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Supprimer le tag" }));

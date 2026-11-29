@@ -15,6 +15,14 @@ export function formatDateTime(date: Date): string {
   return DATE_TIME_FORMAT.format(date);
 }
 
+/** Espace insécable : évite un retour à la ligne après « ou avant ». */
+const NBSP = String.fromCharCode(160);
+
+/** Texte entre guillemets français. */
+export function quote(text: string): string {
+  return `«${NBSP}${text}${NBSP}»`;
+}
+
 /** Nombre suivi de son nom, accordé : « 1 règle », « 3 règles ». */
 export function countLabel(count: number, noun: string): string {
   return `${count} ${noun}${count > 1 ? "s" : ""}`;

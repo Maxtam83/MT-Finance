@@ -281,6 +281,20 @@ Les libellés et les mots-clés étant chiffrés, la base ne peut pas les cherch
 
 Les pages de `src/app/` lisent les données et composent organismes et gabarits. ESLint bloque tout import vers une couche supérieure. `components.json` place les nouveaux composants shadcn dans `atoms/`.
 
+### Fenêtres et écrans
+
+**Règle :** une action qui demande une saisie ou une confirmation ne déplie jamais de section dans la page. Elle utilise `ActionDialog` (`molecules/action-dialog.tsx`), ou `ConfirmAction` pour une simple confirmation.
+
+| Appareil | Présentation | Fermeture |
+|---|---|---|
+| Ordinateur (768 px et plus) | Fenêtre centrée par-dessus la page | Croix, Annuler, Échap ou clic à côté |
+| Mobile | Écran plein, comme une nouvelle page, sans l'en-tête ni la barre de navigation | « Retour », Annuler, bouton ou geste « retour » du téléphone |
+
+- Après un succès, la fenêtre se ferme et une confirmation s'affiche. Après un refus, elle reste ouverte avec le message et la saisie.
+- La liste n'étant plus visible, **le titre ou la description nomme l'élément visé** (compte, tag, règle, passkey, adresse).
+- Pour le « retour », une entrée est ajoutée à l'historique à l'ouverture, sans changer d'adresse (`hooks/use-history-dialog.ts`). Un écran n'a donc pas d'adresse propre : recharger la page le referme.
+- Restent dans la page : les formulaires toujours visibles (nouvelle passkey, nouvel email autorisé), la liste repliable des comptes archivés et les actions en un clic.
+
 ### Design system
 
 Il reprend l'identité de [maxime-tamarin.fr](https://maxime-tamarin.fr) ; tous les réglages sont dans `src/app/globals.css`.
@@ -387,7 +401,7 @@ L'ordre compte : un appareil déconnecté en premier pourrait se reconnecter ave
 
 Un compte ne devient joint qu'avec **la validation des deux personnes**, chacune depuis sa propre session :
 
-1. le propriétaire envoie une demande depuis **Comptes**, avec le bouton **Transformer en compte joint** : adresse de l'autre personne, référent des tags et accord explicite. Le formulaire s'ouvre dans une fenêtre à partir de 768 px, et sur un écran à part (`/comptes/<id>/partager`) sur mobile ;
+1. le propriétaire envoie une demande depuis **Comptes**, avec le bouton **Transformer en compte joint** : adresse de l'autre personne, référent des tags et accord explicite. Le formulaire s'ouvre dans une [fenêtre ou un écran](#fenêtres-et-écrans) ;
 2. la personne invitée voit le nom et le type du compte, l'auteur et le référent, puis accepte ou refuse.
 
 Ensuite, **chacun peut mettre fin au partage seul** : la personne invitée quitte le compte, ou le propriétaire arrête le partage. Une pastille sur **Comptes** signale les demandes reçues.
@@ -397,7 +411,6 @@ Ensuite, **chacun peut mettre fin au partage seul** : la personne invitée quitt
 | Découvrir qui utilise l'application | Réponse identique que l'adresse soit inscrite ou non |
 | Agir sur la demande d'une autre personne | Chaque requête filtre sur l'identité tirée de la session |
 | Partager le compte d'autrui | Envoi réservé au propriétaire ; même message si le compte n'existe pas |
-| Découvrir un compte en changeant l'adresse de l'écran de partage | L'écran ne s'affiche qu'au propriétaire d'un compte partageable et ne lit que son nom ; sinon, il renvoie vers Comptes sans distinction. L'adresse de la personne invitée n'apparaît jamais dans l'adresse de la page |
 | Accepter une vieille demande | Expiration après 7 jours ; annulation par son auteur |
 | Valider deux fois, ou à plusieurs | Demande consommée dans une transaction ; deux membres au maximum |
 | Situation modifiée entre l'envoi et la validation | Liste blanche et propriété revérifiées à la validation |
@@ -417,6 +430,7 @@ Un compte joint utilise les tags d'une seule personne, le **référent** (`Accou
 | Écraser une correction faite pendant un calcul | L'écriture exige `isManualEdit = false` |
 | Supprimer le compte vu par l'autre personne | Suppression refusée tant que le compte est partagé, vérifiée aussi au moment de l'effacement |
 | Suppression par erreur | Saisie du nom du compte, vérifiée par le serveur ; l'archivage est proposé à la place |
+| Confirmer une action sur le mauvais élément, la liste n'étant plus visible | Chaque fenêtre nomme l'élément visé ; accepter un compte joint rappelle ce à quoi on consent |
 | Injection par le mot-clé ou la couleur | Le mot-clé est cherché comme un texte, jamais comme une expression régulière ; la couleur doit être un code `#rrggbb` |
 | Lire les libellés ou les règles dans la base | Noms de comptes, mots-clés et libellés chiffrés ; deux libellés identiques donnent des valeurs différentes |
 

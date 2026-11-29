@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/atoms/button";
 
@@ -12,36 +12,50 @@ export const DialogClose = DialogPrimitive.Close;
 
 interface DialogContentProps {
   title: string;
-  description: string;
+  /** Précise sur quoi porte la fenêtre : la liste n'est plus visible derrière. */
+  description?: string;
   children: ReactNode;
 }
 
 /**
- * Contenu centré de la fenêtre, avec son titre et sa croix de fermeture. La
- * touche Échap et un clic à côté la ferment aussi.
+ * Contenu de la fenêtre. Sur mobile, il occupe tout l'écran comme une nouvelle
+ * page, avec « Retour » en tête. À partir de 768 px, c'est une fenêtre centrée,
+ * fermable par sa croix, la touche Échap ou un clic à côté.
  */
 export function DialogContent({ title, description, children }: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-      {/* Fond opaque : le texte de la page ne doit pas transparaître derrière le formulaire. */}
-      <DialogPrimitive.Popup className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-3xl border border-glass-border bg-popover p-6 text-popover-foreground shadow-card transition duration-200 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <DialogPrimitive.Title className="text-xl font-semibold tracking-tight">
-              {title}
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="mt-1 text-sm wrap-anywhere text-muted-foreground">
-              {description}
-            </DialogPrimitive.Description>
-          </div>
+      {/* Fond opaque : le texte de la page ne doit pas transparaître derrière un formulaire. */}
+      <DialogPrimitive.Popup className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground transition duration-200 outline-none data-ending-style:opacity-0 data-starting-style:opacity-0 md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[calc(100dvh-3rem)] md:w-[calc(100%-2rem)] md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:border md:border-glass-border md:bg-popover md:py-0 md:text-popover-foreground md:shadow-card md:data-ending-style:scale-95 md:data-starting-style:scale-95">
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 pt-3 pb-8 md:p-6">
           <DialogPrimitive.Close
-            render={<Button type="button" variant="ghost" size="icon-lg" aria-label="Fermer" />}
+            render={<Button type="button" variant="ghost" size="lg" />}
+            className="-ml-3 self-start px-3 text-brand md:hidden"
           >
-            <X />
+            <ArrowLeft aria-hidden />
+            Retour
           </DialogPrimitive.Close>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <DialogPrimitive.Title className="text-2xl font-extrabold tracking-tight md:text-xl md:font-semibold">
+                {title}
+              </DialogPrimitive.Title>
+              {description ? (
+                <DialogPrimitive.Description className="mt-2 text-sm wrap-anywhere text-muted-foreground md:mt-1">
+                  {description}
+                </DialogPrimitive.Description>
+              ) : null}
+            </div>
+            <DialogPrimitive.Close
+              render={<Button type="button" variant="ghost" size="icon-lg" aria-label="Fermer" />}
+              className="hidden md:inline-flex"
+            >
+              <X />
+            </DialogPrimitive.Close>
+          </div>
+          {children}
         </div>
-        {children}
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
   );

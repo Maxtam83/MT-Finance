@@ -4,7 +4,6 @@ import { isValidElement } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import AdminPage from "@/app/(app)/admin/page";
-import ShareAccountPage from "@/app/(app)/comptes/[accountId]/partager/page";
 import AccountsPage from "@/app/(app)/comptes/page";
 import ImportPage from "@/app/(app)/import/page";
 import InvestmentsPage from "@/app/(app)/investissements/page";
@@ -28,7 +27,6 @@ const mocks = vi.hoisted(() => ({
   listAccountSummaries: vi.fn(),
   listReceivedRequests: vi.fn(),
   countReceivedRequests: vi.fn(),
-  findShareableAccount: vi.fn(),
   listTags: vi.fn(),
   listRules: vi.fn(),
   listRuleAccounts: vi.fn(),
@@ -66,7 +64,6 @@ vi.mock("@/lib/joint-accounts/queries", () => ({
   listAccountSummaries: mocks.listAccountSummaries,
   listReceivedRequests: mocks.listReceivedRequests,
   countReceivedRequests: mocks.countReceivedRequests,
-  findShareableAccount: mocks.findShareableAccount,
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -278,43 +275,6 @@ describe("pages protégées", () => {
     render(await AppLayout({ children: "contenu" }));
 
     expect(screen.queryAllByRole("link", { name: "Administration" })).toHaveLength(adminLinks);
-  });
-});
-
-describe("écran de partage d'un compte", () => {
-  /** Ouvre l'écran de partage du compte « c1 ». */
-  const open = () => ShareAccountPage({ params: Promise.resolve({ accountId: "c1" }) });
-
-  test("présente le compte, le formulaire et le retour aux comptes", async () => {
-    mocks.findShareableAccount.mockResolvedValue({ id: "c1", name: "Livret" });
-    // jsdom ne sait pas faire défiler la page.
-    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-
-    render(await open());
-
-    expect(mocks.findShareableAccount).toHaveBeenCalledWith("u1", "c1");
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Transformer en compte joint" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Partagez « Livret »/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Adresse email de l'autre personne")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Retour aux comptes" })).toHaveAttribute(
-      "href",
-      "/comptes",
-    );
-  });
-
-  test("renvoie aux comptes quand ce compte ne peut pas être partagé", async () => {
-    mocks.findShareableAccount.mockResolvedValue(null);
-
-    await expect(open()).rejects.toEqual(new RedirectSignal("/comptes"));
-  });
-
-  test("ne lit rien quand la session est refusée", async () => {
-    mocks.requireAuth.mockRejectedValue(new RedirectSignal("/login"));
-
-    await expect(open()).rejects.toEqual(new RedirectSignal("/login"));
-    expect(mocks.findShareableAccount).not.toHaveBeenCalled();
   });
 });
 

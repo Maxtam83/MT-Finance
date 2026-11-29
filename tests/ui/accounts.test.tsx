@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { AccountBadges } from "@/components/molecules/account-badges";
 import { AccountIdField } from "@/components/molecules/account-id-field";
 import { ArchiveAccountButton } from "@/components/molecules/archive-account-button";
-import { CreatePanel } from "@/components/molecules/create-panel";
 import { SelectField } from "@/components/molecules/select-field";
 import { AccountCard } from "@/components/organisms/account-card";
 import { AccountsSection } from "@/components/organisms/accounts-section";
@@ -44,6 +43,9 @@ const account: AccountSummary = {
   joint: null,
   pendingRequest: null,
 };
+
+/** Attend la fermeture de la fenêtre ou de l'écran. */
+const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
 /** Champs reçus par une action simulée. */
 const sentFields = (action: ReturnType<typeof vi.fn>) =>
@@ -158,7 +160,7 @@ describe("création d'un compte", () => {
     await create();
 
     expect(await screen.findByText("Compte créé.")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Nom du compte")).not.toBeInTheDocument();
+    await closed();
     expect(sentFields(mocks.createAccount)).toEqual({
       name: "Boursobank",
       type: "SAVINGS",
@@ -176,7 +178,7 @@ describe("création d'un compte", () => {
     expect(await screen.findByText("Refusé.")).toBeInTheDocument();
     expect(screen.getByLabelText("Nom du compte")).toHaveValue("Boursobank");
     await user.click(screen.getByRole("button", { name: "Annuler" }));
-    expect(screen.queryByLabelText("Nom du compte")).not.toBeInTheDocument();
+    await closed();
   });
 
   test("propose aujourd'hui comme date de départ, sans date future", async () => {
@@ -207,7 +209,7 @@ describe("gestion d'un compte", () => {
 
     expect(await screen.findByText("Compte mis à jour.")).toBeInTheDocument();
     expect(sentFields(mocks.updateAccount)).toMatchObject({ accountId: "c1", scope: "PRO" });
-    expect(screen.queryByLabelText("Nom du compte")).not.toBeInTheDocument();
+    await closed();
   });
 
   test.each([
@@ -216,9 +218,12 @@ describe("gestion d'un compte", () => {
   ])("explique l'archivage avant de l'appliquer (partagé : %s)", async (isShared, warning) => {
     mocks.archiveAccount.mockResolvedValue(done("Compte archivé."));
     const user = userEvent.setup();
-    renderWithFeedback(<ArchiveAccountButton accountId="c1" isShared={isShared} />);
+    renderWithFeedback(
+      <ArchiveAccountButton accountId="c1" accountName="Livret" isShared={isShared} />,
+    );
 
     await user.click(screen.getByRole("button", { name: "Archiver" }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/^«\sLivret\s»$/);
     expect(screen.getByText(warning)).toBeInTheDocument();
     expect(mocks.archiveAccount).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Archiver le compte" }));
@@ -264,6 +269,7 @@ describe("gestion d'un compte", () => {
     await user.click(screen.getByRole("button", { name: "Supprimer définitivement" }));
     await user.type(screen.getByLabelText(/Pour confirmer/), "Revolut Pro");
     await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await closed();
     await user.click(screen.getByRole("button", { name: "Supprimer définitivement" }));
 
     expect(screen.getByLabelText(/Pour confirmer/)).toHaveValue("");
@@ -300,12 +306,14 @@ describe("briques communes", () => {
   test("fonctionne aussi sans fournisseur de confirmations", async () => {
     mocks.archiveAccount.mockResolvedValue(done("Compte archivé."));
     const user = userEvent.setup();
-    render(<ArchiveAccountButton accountId="c1" isShared={false} />);
+    render(<ArchiveAccountButton accountId="c1" accountName="Livret" isShared={false} />);
 
     await user.click(screen.getByRole("button", { name: "Archiver" }));
     await user.click(screen.getByRole("button", { name: "Archiver le compte" }));
 
-    expect(await screen.findByText("Compte archivé.")).toBeInTheDocument();
+    // Aucun message à afficher, mais l'action aboutit et la fenêtre se referme.
+    await closed();
+    expect(mocks.archiveAccount).toHaveBeenCalled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
@@ -319,20 +327,6 @@ describe("briques communes", () => {
 
     expect(screen.getByLabelText("Avec aide")).toHaveAccessibleDescription("Précision");
     expect(screen.getByLabelText("Sans aide")).not.toHaveAttribute("aria-describedby");
-  });
-
-  test("laisse le contenu d'un panneau le refermer", async () => {
-    const user = userEvent.setup();
-    render(
-      <CreatePanel buttonLabel="Ajouter" title="Titre" description="Détail" icon="i">
-        {(close) => <button onClick={close}>Fermer</button>}
-      </CreatePanel>,
-    );
-
-    await user.click(screen.getByRole("button", { name: "Ajouter" }));
-    await user.click(screen.getByRole("button", { name: "Fermer" }));
-
-    expect(screen.getByRole("button", { name: "Ajouter" })).toBeInTheDocument();
   });
 
   test("efface la confirmation après un délai, ou à la demande", async () => {

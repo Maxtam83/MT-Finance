@@ -129,7 +129,8 @@ https://<domaine>/api/auth/callback/google
 - [ ] Quatre demandes de connexion en moins de 10 secondes : la quatrième est refusée (`429`).
 - [ ] Les journaux Vercel ne contiennent pas le message `could not determine a client IP`. S'il apparaît, tous les visiteurs partagent le même compteur : corrigez avant d'ouvrir l'accès.
 - [ ] Une demande de compte joint n'ouvre aucun accès avant la validation de la personne invitée.
-- [ ] **Transformer en compte joint** ouvre une fenêtre sur ordinateur et un écran à part sur mobile ; après l'envoi, la page Comptes affiche la demande en attente. **Le bouton « retour » d'un vrai téléphone reste à essayer.**
+- [ ] Les formulaires et les confirmations s'ouvrent dans une fenêtre sur ordinateur et sur un écran plein sur mobile ; après un succès, la liste est à jour.
+- [ ] Sur un vrai téléphone, le bouton ou le geste « retour » referme l'écran sans quitter la page, y compris sur iPhone avec l'application installée. **Pas encore essayé.**
 - [ ] Un compte peut être créé, modifié, archivé, réactivé puis supprimé après saisie de son nom ; la suppression est refusée tant qu'il est partagé.
 - [ ] Le bouton de copie de l'identifiant d'un compte fonctionne en HTTPS, sur ordinateur et sur mobile.
 - [ ] Un tag et une règle peuvent être créés, modifiés et supprimés dans **Règles & Tags**.

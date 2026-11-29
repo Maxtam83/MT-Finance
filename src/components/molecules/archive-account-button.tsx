@@ -2,17 +2,18 @@
 
 import { archiveAccount } from "@/actions/accounts";
 import { ConfirmAction } from "@/components/molecules/confirm-action";
-import { useNotifyingAction } from "@/providers/feedback-provider";
+import { quote } from "@/lib/format";
 
 /** Désactive un compte sans perdre son historique, après confirmation. */
 export function ArchiveAccountButton({
   accountId,
+  accountName,
   isShared,
 }: {
   accountId: string;
+  accountName: string;
   isShared: boolean;
 }) {
-  const action = useNotifyingAction(archiveAccount);
   const base = "Le compte sera masqué des calculs ; son historique est conservé.";
   const consequence = isShared
     ? "L'autre personne le verra aussi comme archivé."
@@ -20,9 +21,11 @@ export function ArchiveAccountButton({
 
   return (
     <ConfirmAction
-      action={action}
+      action={archiveAccount}
       fields={{ accountId }}
       triggerLabel="Archiver"
+      title="Archiver ce compte"
+      subject={quote(accountName)}
       warning={`${base} ${consequence}`}
       confirmLabel="Archiver le compte"
     />

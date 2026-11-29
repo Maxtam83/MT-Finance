@@ -1,7 +1,7 @@
 import { EmptyState } from "@/components/molecules/empty-state";
 import { SectionTitle } from "@/components/molecules/section-title";
 import { AccountCard } from "@/components/organisms/account-card";
-import { CreateAccountPanel } from "@/components/organisms/create-account-panel";
+import { CreateAccountButton } from "@/components/organisms/create-account-button";
 import type { AccountSummary } from "@/lib/joint-accounts/queries";
 
 /** Grille de cartes de comptes. */
@@ -30,7 +30,7 @@ export function AccountsSection({
     <section className="flex flex-col gap-4">
       <SectionTitle title="Mes comptes" />
       <div>
-        <CreateAccountPanel today={today} />
+        <CreateAccountButton today={today} />
       </div>
       {active.length > 0 ? (
         <AccountGrid accounts={active} today={today} />

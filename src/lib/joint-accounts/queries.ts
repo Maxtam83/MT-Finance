@@ -68,27 +68,6 @@ export async function listReceivedRequests(
   }));
 }
 
-/**
- * Compte que la personne peut partager maintenant : le sien, actif, ni déjà joint
- * ni en attente d'une réponse. Seul son nom est lu, sans aucun montant.
- */
-export async function findShareableAccount(
-  userId: string,
-  accountId: string,
-  now: Date = new Date(),
-): Promise<{ id: string; name: string } | null> {
-  const account = await prisma.account.findFirst({
-    where: {
-      id: accountId,
-      isActive: true,
-      members: { some: { userId, role: "OWNER" }, none: { role: "MEMBER" } },
-      jointRequests: { none: pendingRequestFilter(now) },
-    },
-    select: { id: true, name: true },
-  });
-  return account ? { id: account.id, name: readAccountName(account.name) } : null;
-}
-
 /** Comptes dont la personne connectée est membre. */
 export async function listAccountSummaries(
   userId: string,

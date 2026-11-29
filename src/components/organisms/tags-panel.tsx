@@ -1,7 +1,8 @@
 "use client";
 
-import { Tag } from "lucide-react";
-import { CreatePanel } from "@/components/molecules/create-panel";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/atoms/button";
+import { ActionDialog } from "@/components/molecules/action-dialog";
 import { EmptyState } from "@/components/molecules/empty-state";
 import { TagForm } from "@/components/organisms/tag-form";
 import { TagRow } from "@/components/organisms/tag-row";
@@ -12,14 +13,18 @@ export function TagsPanel({ tags }: { tags: readonly TagSummary[] }) {
   return (
     <section aria-label="Tags" className="flex flex-col gap-4">
       <div>
-        <CreatePanel
-          buttonLabel="Nouveau tag"
+        <ActionDialog
           title="Nouveau tag"
           description="Il n'est visible que par vous."
-          icon={<Tag />}
+          trigger={
+            <Button size="lg">
+              <Plus aria-hidden />
+              Nouveau tag
+            </Button>
+          }
         >
           {(close) => <TagForm onClose={close} />}
-        </CreatePanel>
+        </ActionDialog>
       </div>
       {tags.length > 0 ? (
         <ul className="glass divide-y divide-glass-border overflow-hidden rounded-3xl">

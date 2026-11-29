@@ -24,7 +24,7 @@ import { RemoveEmailButton } from "@/components/molecules/remove-email-button";
 import { DisconnectSessionsButton } from "@/components/molecules/disconnect-sessions-button";
 import { PasskeyRow } from "@/components/molecules/passkey-row";
 import { RemovePasskeyButton } from "@/components/molecules/remove-passkey-button";
-import { RenamePasskeyForm } from "@/components/molecules/rename-passkey-form";
+import { RenamePasskeyButton } from "@/components/molecules/rename-passkey-button";
 import { RequestDecision } from "@/components/molecules/request-decision";
 import { SectionTitle } from "@/components/molecules/section-title";
 import { SidebarLink } from "@/components/molecules/sidebar-link";
@@ -195,6 +195,18 @@ describe("affichage", () => {
   });
 });
 
+/** Attend la fermeture de la fenêtre ou de l'écran. */
+const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+const received = {
+  id: "r1",
+  requesterEmail: "alice@x.fr",
+  accountName: "Livret",
+  accountType: "SAVINGS",
+  tagOwner: "REQUESTER" as const,
+  expiresAt: new Date("2026-12-04T12:00:00Z"),
+};
+
 describe("actions confirmées", () => {
   test("n'envoie rien avant la confirmation, et permet de renoncer", async () => {
     const user = userEvent.setup();
@@ -204,45 +216,91 @@ describe("actions confirmées", () => {
         action={action}
         fields={{ id: "42" }}
         triggerLabel="Supprimer"
+        title="Supprimer l'élément"
+        subject="« Nom »"
         warning="Attention"
         confirmLabel="Confirmer"
       />,
     );
+    expect(screen.queryByText("Attention")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    const dialog = screen.getByRole("dialog", { name: "Supprimer l'élément" });
+    expect(dialog).toHaveAccessibleDescription("« Nom »");
+    expect(dialog).toHaveTextContent("Attention");
     await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await closed();
     expect(action).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Supprimer" }));
     await user.click(screen.getByRole("button", { name: "Confirmer" }));
 
+    // Un refus du serveur reste affiché dans la fenêtre, qui ne se ferme pas.
     expect(await screen.findByText("Impossible.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(sentFields(action)).toEqual({ id: "42" });
   });
 
-  test("retire un accès seulement après confirmation", async () => {
+  test("se referme après un succès", async () => {
+    mocks.removeAllowedEmail.mockResolvedValue(done);
     const user = userEvent.setup();
     render(<RemoveEmailButton id="w1" email="a@x.fr" />);
 
     await user.click(screen.getByRole("button", { name: "Retirer l'accès de a@x.fr" }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("a@x.fr");
     expect(screen.getByText("Ses sessions seront fermées.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retirer l'accès" }));
 
+    await closed();
     expect(sentFields(mocks.removeAllowedEmail)).toEqual({ id: "w1" });
   });
 
   test.each([
-    ["Annuler la demande", "Confirmer l'annulation", "cancel" as const, <CancelRequestButton key="c" requestId="r1" />],
-    ["Accepter", "Valider le compte joint", "accept" as const, <RequestDecision key="a" requestId="r1" />],
-    ["Refuser", "Confirmer le refus", "decline" as const, <RequestDecision key="d" requestId="r1" />],
-  ])("transmet la décision « %s »", async (trigger, confirm, action, element) => {
+    [
+      "Annuler la demande",
+      "Confirmer l'annulation",
+      "cancel" as const,
+      <CancelRequestButton key="c" requestId="r1" inviteeEmail="bob@x.fr" />,
+      /bob@x\.fr/,
+    ],
+    [
+      "Accepter",
+      "Valider le compte joint",
+      "accept" as const,
+      <RequestDecision key="a" request={received} />,
+      /Compte «\sLivret\s» proposé par alice@x\.fr/,
+    ],
+    [
+      "Refuser",
+      "Confirmer le refus",
+      "decline" as const,
+      <RequestDecision key="d" request={received} />,
+      /Compte «\sLivret\s» proposé par alice@x\.fr/,
+    ],
+  ])("« %s » nomme ce qui est visé puis transmet la décision", async (trigger, confirm, action, element, target) => {
+    mocks[action].mockResolvedValue(done);
     const user = userEvent.setup();
     render(element);
 
     await user.click(screen.getByRole("button", { name: trigger }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(target);
     await user.click(screen.getByRole("button", { name: confirm }));
 
+    await waitFor(() => expect(mocks[action]).toHaveBeenCalled());
     expect(sentFields(mocks[action])).toEqual({ requestId: "r1" });
+  });
+
+  test.each([
+    ["REQUESTER" as const, /Les tags de alice@x\.fr s'y appliqueront/],
+    ["INVITEE" as const, /ceux que alice@x\.fr a posés .* détachés, sans retour possible/],
+  ])("rappelle à quoi la personne consent en acceptant (%s)", async (tagOwner, tags) => {
+    render(<RequestDecision request={{ ...received, tagOwner }} />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Accepter" }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/accéderez à tout son historique/);
+    expect(dialog).toHaveTextContent(tags);
   });
 });
 
@@ -253,14 +311,21 @@ describe("fin du partage", () => {
   ])(
     "propriétaire : %s — annonce les conséquences avant d'agir",
     async (isOwner, trigger, confirm, warning, action) => {
+      mocks[action].mockResolvedValue(done);
       const user = userEvent.setup();
-      render(<EndSharingButton accountId="c1" isOwner={isOwner} sharedWith="b@x.fr" />);
+      render(
+        <EndSharingButton accountId="c1" accountName="Livret" isOwner={isOwner} sharedWith="b@x.fr" />,
+      );
 
       await user.click(screen.getByRole("button", { name: trigger }));
+      expect(screen.getByRole("dialog", { name: trigger })).toHaveAccessibleDescription(
+        /Compte «\sLivret\s» partagé avec b@x\.fr/,
+      );
       expect(screen.getByText(warning)).toBeInTheDocument();
       expect(mocks[action]).not.toHaveBeenCalled();
       await user.click(screen.getByRole("button", { name: confirm }));
 
+      await waitFor(() => expect(mocks[action]).toHaveBeenCalled());
       expect(sentFields(mocks[action])).toEqual({ accountId: "c1" });
     },
   );
@@ -350,7 +415,7 @@ describe("ligne d'une passkey", () => {
   /** Ouvre le renommage, saisit le nom et enregistre. */
   const rename = async (name: string) => {
     const user = userEvent.setup();
-    render(<RenamePasskeyForm id="p1" currentName="Passkey" label="Passkey" />);
+    render(<RenamePasskeyButton id="p1" currentName="Passkey" label="Passkey" />);
     await user.click(screen.getByRole("button", { name: "Renommer Passkey" }));
     const field = screen.getByLabelText("Nouveau nom");
     expect(field).toHaveValue("Passkey");
@@ -361,7 +426,7 @@ describe("ligne d'une passkey", () => {
     return user;
   };
 
-  test("renomme puis referme le champ", async () => {
+  test("renomme puis referme la fenêtre", async () => {
     mocks.renamePasskey.mockResolvedValue({ status: "success", message: "Passkey renommée." });
 
     await rename("iPad");
@@ -379,7 +444,7 @@ describe("ligne d'une passkey", () => {
     expect(await screen.findByText("Refusé.")).toBeInTheDocument();
     expect(screen.getByLabelText("Nouveau nom")).toHaveValue("iPad");
     await user.click(screen.getByRole("button", { name: "Annuler" }));
-    expect(screen.queryByLabelText("Nouveau nom")).not.toBeInTheDocument();
+    await closed();
   });
 
   test("ne supprime qu'après confirmation, en prévenant des sessions ouvertes", async () => {

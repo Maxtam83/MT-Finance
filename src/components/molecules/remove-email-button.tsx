@@ -13,6 +13,8 @@ export function RemoveEmailButton({ id, email }: { id: string; email: string }) 
       triggerLabel={`Retirer l'accès de ${email}`}
       triggerIcon={<Trash2 />}
       triggerVariant="ghost"
+      title="Retirer l'accès"
+      subject={email}
       warning="Ses sessions seront fermées."
       confirmLabel="Retirer l'accès"
       confirmVariant="destructive"

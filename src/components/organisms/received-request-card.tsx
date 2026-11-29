@@ -9,7 +9,7 @@ import type { ReceivedRequest } from "@/lib/joint-accounts/queries";
 
 /** Demande reçue, avec tout ce qu'il faut savoir avant de valider. */
 export function ReceivedRequestCard({ request }: { request: ReceivedRequest }) {
-  const { id, requesterEmail, accountName, accountType, tagOwner, expiresAt } = request;
+  const { requesterEmail, accountName, accountType, tagOwner, expiresAt } = request;
 
   return (
     <Card>
@@ -40,7 +40,7 @@ export function ReceivedRequestCard({ request }: { request: ReceivedRequest }) {
             ? `En acceptant, vos tags s'appliqueront à ce compte. Ceux que ${requesterEmail} a posés sur ses opérations seront détachés, sans retour possible.`
             : `En acceptant, les tags de ${requesterEmail} s'appliqueront à ce compte.`}
         </p>
-        <RequestDecision requestId={id} />
+        <RequestDecision request={request} />
       </CardContent>
     </Card>
   );

@@ -132,7 +132,7 @@ describe("création d'une règle", () => {
       tagId: "t1",
       replacementLabel: "Trajet",
     });
-    expect(screen.queryByLabelText("Compte visé")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   test("signale les comptes joints et archivés dans la liste", async () => {
@@ -172,7 +172,11 @@ describe("modification d'une règle", () => {
 
     await user.click(screen.getByRole("button", { name: "Modifier la règle 1" }));
     await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Modifier la règle 1" }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      /^Règle 1 : contient «\scarrefour\s»\.$/,
+    );
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
 
     await waitFor(() =>
@@ -208,6 +212,7 @@ describe("modification d'une règle", () => {
 
       await user.click(screen.getByRole("button", { name: "Modifier la règle 1" }));
 
+      expect(screen.getByRole("dialog")).toHaveAccessibleDescription("Règle 1, illisible.");
       expect(screen.getByLabelText("Compte visé")).toHaveValue("a9");
       expect(screen.getByRole("option", { name: option })).toBeInTheDocument();
       expect(screen.getByLabelText("Mot-clé détecté dans le libellé bancaire")).toHaveValue("");
@@ -245,6 +250,9 @@ describe("priorité et suppression", () => {
     renderPanel([rule]);
 
     await user.click(screen.getByRole("button", { name: "Supprimer la règle 1" }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      /^Règle 1 : contient «\scarrefour\s»\.$/,
+    );
     expect(screen.getByText(/seront recalculées avec vos autres règles/)).toBeInTheDocument();
     expect(mocks.deleteRule).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Supprimer la règle" }));

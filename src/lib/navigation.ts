@@ -19,12 +19,6 @@ export interface NavItem {
 
 export const RULES_PATH = "/regles-tags";
 
-export const ACCOUNTS_PATH = "/comptes";
-
-/** Écran de partage d'un compte, utilisé sur mobile. */
-export function accountSharePath(accountId: string): string {
-  return `${ACCOUNTS_PATH}/${accountId}/partager`;
-}
 
 /** Les paramètres s'ouvrent par la roue crantée : ce n'est pas une rubrique du menu. */
 export const SETTINGS_PATH = "/parametres";
