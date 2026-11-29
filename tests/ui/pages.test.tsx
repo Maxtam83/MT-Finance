@@ -79,7 +79,7 @@ vi.mock("@/actions/admin", () => ({ addAllowedEmail: vi.fn(), removeAllowedEmail
 vi.mock("@/actions/joint-accounts", () => ({ requestJointAccount: vi.fn() }));
 vi.mock("@/actions/accounts", () => ({}));
 vi.mock("@/actions/tags", () => ({}));
-vi.mock("@/actions/rules", () => ({}));
+vi.mock("@/actions/rules", () => ({ moveRuleTo: vi.fn() }));
 vi.mock("@/lib/rules/queries", () => ({
   listRules: mocks.listRules,
   listRuleAccounts: mocks.listRuleAccounts,

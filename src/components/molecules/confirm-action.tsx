@@ -12,7 +12,7 @@ import type { FormServerAction } from "@/providers/feedback-provider";
 
 type ButtonVariant = ComponentProps<typeof Button>["variant"];
 
-interface ConfirmFormProps {
+export interface ConfirmationSettings {
   action: FormServerAction;
   /** Champs cachés envoyés à l'action. */
   fields: Readonly<Record<string, string>>;
@@ -24,7 +24,12 @@ interface ConfirmFormProps {
   cancelLabel?: string;
 }
 
-export interface ConfirmActionProps extends ConfirmFormProps {
+/** Confirmation d'une suppression, avec le titre de son écran. */
+export interface RemovalSettings extends ConfirmationSettings {
+  title: string;
+}
+
+export interface ConfirmActionProps extends ConfirmationSettings {
   /** Texte du premier bouton, ou nom accessible s'il n'affiche qu'une icône. */
   triggerLabel: string;
   triggerIcon?: ReactNode;
@@ -35,7 +40,7 @@ export interface ConfirmActionProps extends ConfirmFormProps {
 }
 
 /** Contenu de la confirmation ; il se referme après un succès. */
-function ConfirmForm({
+export function ConfirmForm({
   action,
   fields,
   warning,
@@ -43,7 +48,7 @@ function ConfirmForm({
   confirmVariant = "default",
   cancelLabel = "Annuler",
   onDone,
-}: ConfirmFormProps & { onDone: () => void }) {
+}: ConfirmationSettings & { onDone: () => void }) {
   const notifyingAction = useNotifyingAction(action, onDone);
   const [state, formAction, isPending] = useActionState(notifyingAction, initialActionState);
 

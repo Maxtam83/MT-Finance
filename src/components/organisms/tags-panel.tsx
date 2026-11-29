@@ -27,11 +27,16 @@ export function TagsPanel({ tags }: { tags: readonly TagSummary[] }) {
         </ActionDialog>
       </div>
       {tags.length > 0 ? (
-        <ul className="glass divide-y divide-glass-border overflow-hidden rounded-3xl">
-          {tags.map((tag) => (
-            <TagRow key={tag.id} tag={tag} />
-          ))}
-        </ul>
+        <>
+          <p className="text-sm text-muted-foreground md:hidden">
+            Touchez un tag pour le modifier, glissez vers la gauche pour le supprimer.
+          </p>
+          <ul className="glass divide-y divide-glass-border overflow-hidden rounded-3xl">
+            {tags.map((tag) => (
+              <TagRow key={tag.id} tag={tag} />
+            ))}
+          </ul>
+        </>
       ) : (
         <EmptyState message="Aucun tag pour le moment. Créez-en un pour catégoriser vos opérations." />
       )}

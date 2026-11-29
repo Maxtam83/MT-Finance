@@ -45,3 +45,11 @@ export const moveRuleSchema = z.object({
 });
 
 export type MoveDirection = z.infer<typeof moveRuleSchema>["direction"];
+
+const UNKNOWN_RANK = "Rang inconnu.";
+
+/** Rang visé par une règle déplacée, compté à partir de 1. */
+export const moveRuleToSchema = z.object({
+  ruleId: idSchema,
+  position: z.coerce.number({ error: UNKNOWN_RANK }).int(UNKNOWN_RANK).min(1, UNKNOWN_RANK),
+});

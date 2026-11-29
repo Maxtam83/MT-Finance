@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   updateRule: vi.fn(),
   deleteRule: vi.fn(),
   moveRule: vi.fn(),
+  moveRuleTo: vi.fn(),
 }));
 
 vi.mock("@/actions/rules", () => mocks);

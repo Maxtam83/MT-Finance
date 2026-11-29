@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import { deleteTag } from "@/actions/tags";
 import { ConfirmAction } from "@/components/molecules/confirm-action";
+import type { RemovalSettings } from "@/components/molecules/confirm-action";
 import { quote } from "@/lib/format";
 import type { TagSummary } from "@/lib/tags/queries";
 
@@ -19,20 +20,27 @@ export function describeTagRemoval({ transactionCount, ruleCount }: TagSummary):
   return transactions + rules;
 }
 
-/** Suppression d'un tag, après rappel de ses usages. */
+/** Confirmation de la suppression d'un tag, avec ses usages. */
+export function tagRemoval(tag: TagSummary): RemovalSettings {
+  return {
+    action: deleteTag,
+    fields: { tagId: tag.id },
+    title: "Supprimer le tag",
+    warning: describeTagRemoval(tag),
+    confirmLabel: "Supprimer le tag",
+    confirmVariant: "destructive",
+  };
+}
+
+/** Suppression d'un tag depuis son icône, sur ordinateur. */
 export function DeleteTagButton({ tag }: { tag: TagSummary }) {
   return (
     <ConfirmAction
-      action={deleteTag}
-      fields={{ tagId: tag.id }}
+      {...tagRemoval(tag)}
       triggerLabel={`Supprimer le tag ${tag.name}`}
       triggerIcon={<Trash2 />}
       triggerVariant="ghost"
-      title="Supprimer le tag"
       subject={quote(tag.name)}
-      warning={describeTagRemoval(tag)}
-      confirmLabel="Supprimer le tag"
-      confirmVariant="destructive"
     />
   );
 }

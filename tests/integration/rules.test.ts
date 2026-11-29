@@ -365,6 +365,66 @@ describe("priorité", () => {
     });
     expect(await ruleIds()).toEqual(ids);
   });
+
+  test("envoie une règle plusieurs rangs plus bas et recalcule ce qu'elle disputait", async () => {
+    const meal = await addTransaction("perso", "UBER EATS");
+    await reapplyRules(people.alice.id, [{ pattern: "uber", accountId: null }]);
+    expect(await read(meal)).toMatchObject({ tagId: "pro" });
+    const [first = "", second = "", third = ""] = await ruleIds();
+
+    expect(await run("moveRuleTo", { ruleId: first, position: "3" })).toEqual({
+      status: "success",
+      message: "Priorité mise à jour — 1 transaction passée mise à jour.",
+    });
+
+    expect(await ruleIds()).toEqual([second, third, first]);
+    expect(await read(meal)).toMatchObject({ tagId: "loisirs" });
+    const rules = await prisma.rule.findMany({ orderBy: { priority: "asc" } });
+    expect(rules.map((rule) => rule.priority)).toEqual([1, 2, 3]);
+    expect(revalidatePath).toHaveBeenLastCalledWith("/regles-tags");
+  });
+
+  test("remonte la dernière règle en tête", async () => {
+    const [first = "", second = "", third = ""] = await ruleIds();
+
+    await run("moveRuleTo", { ruleId: third, position: "1" });
+
+    expect(await ruleIds()).toEqual([third, first, second]);
+  });
+
+  test("n'écrit rien quand la règle est déjà au rang demandé", async () => {
+    await prisma.rule.updateMany({ data: { priority: { multiply: 10 } } });
+    const before = await prisma.rule.findMany({ orderBy: { priority: "asc" } });
+
+    expect(await run("moveRuleTo", { ruleId: before[1]?.id ?? "", position: "2" })).toEqual({
+      status: "success",
+      message: "La règle est déjà à ce rang.",
+    });
+
+    expect(await prisma.rule.findMany({ orderBy: { priority: "asc" } })).toEqual(before);
+  });
+
+  test("refuse un rang qui n'existe plus", async () => {
+    const ids = await ruleIds();
+
+    expect(await run("moveRuleTo", { ruleId: ids[0] ?? "", position: "4" })).toEqual({
+      status: "error",
+      message: "Ce rang n'existe plus : la liste a changé.",
+    });
+
+    expect(await ruleIds()).toEqual(ids);
+  });
+
+  test.each(["", "0", "-1", "1.5", "deux"])("refuse le rang « %s »", async (position) => {
+    const ids = await ruleIds();
+
+    expect(await run("moveRuleTo", { ruleId: ids[1] ?? "", position })).toEqual({
+      status: "error",
+      message: "Rang inconnu.",
+    });
+
+    expect(await ruleIds()).toEqual(ids);
+  });
 });
 
 describe("compte joint", () => {
@@ -501,6 +561,7 @@ describe("cloisonnement", () => {
       run("updateRule", { ...fields({ tagId: "courses" }), ruleId }),
       run("deleteRule", { ruleId }),
       run("moveRule", { ruleId, direction: "up" }),
+      run("moveRuleTo", { ruleId, position: "1" }),
     ]) {
       expect(await attempt).toEqual({ status: "error", message: "Règle introuvable." });
     }
@@ -508,7 +569,7 @@ describe("cloisonnement", () => {
     expect(await listRules(people.alice.id)).toEqual([]);
   });
 
-  test.each(["createRule", "updateRule", "deleteRule", "moveRule"] as const)(
+  test.each(["createRule", "updateRule", "deleteRule", "moveRule", "moveRuleTo"] as const)(
     "%s exige une session",
     async (name) => {
       requestState.cookie = "";
@@ -525,6 +586,7 @@ describe("cloisonnement", () => {
     ["updateRule", { ruleId: "r1", tagId: "" }],
     ["deleteRule", { ruleId: "../x" }],
     ["moveRule", { ruleId: "r1", direction: "loin" }],
+    ["moveRuleTo", { ruleId: "../x", position: "1" }],
   ] as const)("%s refuse des champs invalides : %o", async (name, change) => {
     expect(await run(name, fields(change))).toMatchObject({ status: "error" });
   });

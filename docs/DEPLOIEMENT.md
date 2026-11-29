@@ -131,6 +131,8 @@ https://<domaine>/api/auth/callback/google
 - [ ] Une demande de compte joint n'ouvre aucun accès avant la validation de la personne invitée.
 - [ ] Les formulaires et les confirmations s'ouvrent dans une fenêtre sur ordinateur et sur un écran plein sur mobile ; après un succès, la liste est à jour.
 - [ ] Sur un vrai téléphone, le bouton ou le geste « retour » referme l'écran sans quitter la page, y compris sur iPhone avec l'application installée. **Pas encore essayé.**
+- [ ] Sur un vrai téléphone (Android et iPhone), dans **Règles & Tags** : toucher une règle l'ouvre ; la maintenir permet de la déplacer sans faire défiler la page, ouvrir un menu ni sélectionner du texte ; la glisser vers la gauche découvre « Supprimer » ; le défilement vertical reste fluide. **Pas encore essayé.**
+- [ ] Après un déplacement de règle, le nouvel ordre est conservé après rechargement.
 - [ ] Un compte peut être créé, modifié, archivé, réactivé puis supprimé après saisie de son nom ; la suppression est refusée tant qu'il est partagé.
 - [ ] Le bouton de copie de l'identifiant d'un compte fonctionne en HTTPS, sur ordinateur et sur mobile.
 - [ ] Un tag et une règle peuvent être créés, modifiés et supprimés dans **Règles & Tags**.

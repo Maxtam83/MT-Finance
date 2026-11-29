@@ -9,9 +9,15 @@ import {
   createOwnedRule,
   deleteOwnedRule,
   moveOwnedRule,
+  moveOwnedRuleTo,
   updateOwnedRule,
 } from "@/lib/rules/service";
-import { moveRuleSchema, ruleFormSchema, ruleIdSchema } from "@/lib/validations/rule";
+import {
+  moveRuleSchema,
+  moveRuleToSchema,
+  ruleFormSchema,
+  ruleIdSchema,
+} from "@/lib/validations/rule";
 
 // Chaque action est une route publique : `requireAuth` y est toujours appelé en
 // premier, et l'identité de la personne vient uniquement de sa session.
@@ -75,6 +81,21 @@ export async function moveRule(_previous: ActionState, formData: FormData): Prom
   if (!parsed.success) return validationFailure(parsed.error);
 
   const result = await moveOwnedRule(user.id, parsed.data.ruleId, parsed.data.direction);
+  revalidatePath(RULES_PATH);
+  return result;
+}
+
+/** Déplace une règle à un rang donné de la liste. */
+export async function moveRuleTo(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const { user } = await requireAuth();
+
+  const parsed = moveRuleToSchema.safeParse({
+    ruleId: formData.get("ruleId"),
+    position: formData.get("position"),
+  });
+  if (!parsed.success) return validationFailure(parsed.error);
+
+  const result = await moveOwnedRuleTo(user.id, parsed.data.ruleId, parsed.data.position);
   revalidatePath(RULES_PATH);
   return result;
 }

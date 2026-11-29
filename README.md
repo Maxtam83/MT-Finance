@@ -258,11 +258,11 @@ Chaque changement s'applique aussitôt au passé, comptes archivés compris, et 
 | Création | Celles que la règle reconnaît |
 | Modification | Celles que reconnaît l'ancienne ou la nouvelle version |
 | Suppression | Celles qu'elle reconnaissait |
-| Monter ou descendre | Celles que reconnaît l'une des deux règles échangées |
+| Déplacement (flèches ou gestes) | Celles que reconnaît la règle déplacée : les autres gardent le même ordre entre elles |
 
 **Recalculer** signifie appliquer toutes vos règles : une transaction qu'aucune ne reconnaît plus perd son tag et son libellé de substitution. Corriger un mot-clé trop large répare ainsi l'historique. Le libellé bancaire d'origine n'est jamais modifié.
 
-Dans la liste, une règle affiche son mot-clé, puis son effet : tag, nouveau libellé et compte, ce dernier seulement si la règle en vise un. Un tag n'affiche que ses usages réels. À partir de 768 px, les actions sont à droite ; sur mobile, elles passent sous la règle.
+Dans la liste, une règle affiche son mot-clé, puis son effet : tag, nouveau libellé et compte, ce dernier seulement si la règle en vise un. Un tag n'affiche que ses usages réels. À partir de 768 px, les actions sont à droite ; sur mobile, elles sont remplacées par des [gestes](#gestes-sur-mobile).
 
 Les libellés et les mots-clés étant chiffrés, la base ne peut pas les chercher : le serveur déchiffre et compare les transactions par lots de 500.
 
@@ -296,6 +296,24 @@ Les pages de `src/app/` lisent les données et composent organismes et gabarits.
 - La liste n'étant plus visible, **le titre ou la description nomme l'élément visé** (compte, tag, règle, passkey, adresse).
 - Pour le « retour », une entrée est ajoutée à l'historique à l'ouverture, sans changer d'adresse (`hooks/use-history-dialog.ts`). Un écran n'a donc pas d'adresse propre : recharger la page le referme.
 - Restent dans la page : les formulaires toujours visibles (nouvelle passkey, nouvel email autorisé), la liste repliable des comptes archivés et les actions en un clic.
+
+### Gestes sur mobile
+
+En dessous de 768 px, les lignes des règles et des tags n'ont plus de boutons (`molecules/gesture-row.tsx`) :
+
+| Geste | Règles | Tags |
+|---|---|---|
+| Toucher | Ouvre la modification | Ouvre la modification |
+| Glisser vers la gauche | Découvre « Supprimer » en rouge | Découvre « Supprimer » en rouge |
+| Garder le doigt appuyé (0,45 s) | Passe en mode déplacement | Rien : les tags suivent l'ordre alphabétique |
+
+- **Supprimer demande toujours confirmation :** le glissement ne fait que découvrir le bouton. Une seule ligne reste découverte à la fois.
+- **Mode déplacement :** la ligne maintenue suit aussitôt le doigt, et la page défile près des bords. Ensuite, chaque ligne a une poignée ; le reste de la ligne continue de faire défiler la page. Le nouveau rang est enregistré au lâcher.
+- **Barre du mode :** elle remplace la navigation, avec **Monter**, **Descendre** (pour la règle touchée) et **Terminé**. Le « retour » du téléphone quitte aussi le mode.
+- **Sans geste :** l'écran de modification contient le bouton de suppression. Un bouton « Réorganiser les règles », réservé au clavier et aux lecteurs d'écran, ouvre le mode déplacement.
+- À partir de 768 px, rien ne change : les boutons restent à droite de chaque ligne.
+
+Les gestes sont écrits sans bibliothèque (`hooks/use-row-gestures.ts`, `hooks/use-drag-reorder.ts`, calculs dans `lib/reorder.ts`) et reposent sur les « Pointer Events ». Le défilement vertical reste géré par le navigateur.
 
 ### Design system
 
@@ -432,6 +450,7 @@ Un compte joint utilise les tags d'une seule personne, le **référent** (`Accou
 | Écraser une correction faite pendant un calcul | L'écriture exige `isManualEdit = false` |
 | Supprimer le compte vu par l'autre personne | Suppression refusée tant que le compte est partagé, vérifiée aussi au moment de l'effacement |
 | Suppression par erreur | Saisie du nom du compte, vérifiée par le serveur ; l'archivage est proposé à la place |
+| Supprimer une règle ou un tag par un geste involontaire | Le glissement ne fait que découvrir le bouton, et la confirmation qui suit nomme l'élément visé |
 | Confirmer une action sur le mauvais élément, la liste n'étant plus visible | Chaque fenêtre nomme l'élément visé ; accepter un compte joint rappelle ce à quoi on consent |
 | Injection par le mot-clé ou la couleur | Le mot-clé est cherché comme un texte, jamais comme une expression régulière ; la couleur doit être un code `#rrggbb` |
 | Lire les libellés ou les règles dans la base | Noms de comptes, mots-clés et libellés chiffrés ; deux libellés identiques donnent des valeurs différentes |

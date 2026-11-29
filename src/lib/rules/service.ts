@@ -99,33 +99,70 @@ export async function deleteOwnedRule(userId: string, ruleId: string): Promise<A
   return applyToPast(userId, scopeOf(existing), "Règle supprimée");
 }
 
-/** Échange une règle avec sa voisine et recalcule ce que les deux atteignent. */
-export async function moveOwnedRule(
-  userId: string,
-  ruleId: string,
-  direction: MoveDirection,
-): Promise<ActionState> {
-  const rules = await prisma.rule.findMany({
+/** Règles d'une personne dans leur ordre d'application, pour les réordonner. */
+function listForReordering(userId: string) {
+  return prisma.rule.findMany({
     where: { userId },
     orderBy: RULE_ORDER,
     select: { id: true, priority: true, pattern: true, accountId: true },
   });
-  const from = rules.findIndex((rule) => rule.id === ruleId);
-  const moved = rules[from];
-  if (!moved) return failure(RULE_UNAVAILABLE);
-  const to = from + (direction === "up" ? -1 : 1);
-  const neighbour = rules[to];
-  if (!neighbour) return failure("Cette règle ne peut pas aller plus loin dans ce sens.");
+}
 
-  rules[from] = neighbour;
-  rules[to] = moved;
+type RankedRule = Awaited<ReturnType<typeof listForReordering>>[number];
+
+/**
+ * Place la règle à l'index voulu ; celles qu'elle dépasse se décalent d'un cran.
+ * Seule sa place par rapport aux autres change : les transactions qu'elle
+ * reconnaît sont donc les seules à recalculer.
+ */
+async function reposition(
+  userId: string,
+  rules: readonly RankedRule[],
+  moved: RankedRule,
+  to: number,
+): Promise<ActionState> {
+  const ordered = rules.filter((rule) => rule.id !== moved.id);
+  ordered.splice(to, 0, moved);
   // Les priorités sont renumérotées de 1 à n : seules celles qui changent sont écrites.
   await prisma.$transaction(
-    rules.flatMap((rule, index) =>
+    ordered.flatMap((rule, index) =>
       rule.priority === index + 1
         ? []
         : [prisma.rule.updateMany({ where: { id: rule.id, userId }, data: { priority: index + 1 } })],
     ),
   );
-  return applyToPast(userId, [...scopeOf(moved), ...scopeOf(neighbour)], "Priorité mise à jour");
+  return applyToPast(userId, scopeOf(moved), "Priorité mise à jour");
+}
+
+/** Monte ou descend une règle d'un rang. */
+export async function moveOwnedRule(
+  userId: string,
+  ruleId: string,
+  direction: MoveDirection,
+): Promise<ActionState> {
+  const rules = await listForReordering(userId);
+  const from = rules.findIndex((rule) => rule.id === ruleId);
+  const moved = rules[from];
+  if (!moved) return failure(RULE_UNAVAILABLE);
+  const to = from + (direction === "up" ? -1 : 1);
+  if (!rules[to]) return failure("Cette règle ne peut pas aller plus loin dans ce sens.");
+
+  return reposition(userId, rules, moved, to);
+}
+
+/** Déplace une règle à un rang donné, compté à partir de 1. */
+export async function moveOwnedRuleTo(
+  userId: string,
+  ruleId: string,
+  position: number,
+): Promise<ActionState> {
+  const rules = await listForReordering(userId);
+  const from = rules.findIndex((rule) => rule.id === ruleId);
+  const moved = rules[from];
+  if (!moved) return failure(RULE_UNAVAILABLE);
+  // La liste a pu changer depuis son affichage, sur un autre appareil par exemple.
+  if (position > rules.length) return failure("Ce rang n'existe plus : la liste a changé.");
+  if (position === from + 1) return success("La règle est déjà à ce rang.");
+
+  return reposition(userId, rules, moved, position - 1);
 }
