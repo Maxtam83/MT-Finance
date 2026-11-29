@@ -17,13 +17,16 @@ export interface NavItem {
   adminOnly?: boolean;
 }
 
+export const RULES_PATH = "/regles-tags";
+
+
 /** Les paramètres s'ouvrent par la roue crantée : ce n'est pas une rubrique du menu. */
 export const SETTINGS_PATH = "/parametres";
 
 const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Dashboard", shortLabel: "Accueil", icon: LayoutDashboard },
   { href: "/comptes", label: "Comptes", shortLabel: "Comptes", icon: Wallet },
-  { href: "/regles", label: "Règles & Tags", shortLabel: "Règles", icon: Tags },
+  { href: RULES_PATH, label: "Règles & Tags", shortLabel: "Règles", icon: Tags },
   { href: "/import", label: "Import", shortLabel: "Import", icon: Upload },
   { href: "/investissements", label: "Investissements", shortLabel: "Invest.", icon: TrendingUp },
   { href: "/admin", label: "Administration", shortLabel: "Admin", icon: ShieldCheck, adminOnly: true },

@@ -1,5 +1,5 @@
 import { RemovePasskeyButton } from "@/components/molecules/remove-passkey-button";
-import { RenamePasskeyForm } from "@/components/molecules/rename-passkey-form";
+import { RenamePasskeyButton } from "@/components/molecules/rename-passkey-button";
 import type { PasskeySummary } from "@/lib/auth/passkeys";
 import { formatDateTime } from "@/lib/format";
 
@@ -24,8 +24,8 @@ export function PasskeyRow({ id, name, provider, createdAt, backedUp }: PasskeyS
           {backedUp ? "Synchronisée entre appareils" : "Non synchronisée"}
         </p>
       </div>
-      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end has-[form]:w-full">
-        <RenamePasskeyForm id={id} currentName={title} label={label} />
+      <div className="ml-auto flex items-center">
+        <RenamePasskeyButton id={id} currentName={title} label={label} />
         <RemovePasskeyButton id={id} label={label} />
       </div>
     </li>

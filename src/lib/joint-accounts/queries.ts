@@ -1,5 +1,5 @@
 import "server-only";
-import { decrypt } from "@/lib/crypto";
+import { tryDecrypt } from "@/lib/crypto";
 import type { TagOwnerChoice } from "@/lib/joint-accounts/constants";
 import { pendingRequestFilter } from "@/lib/joint-accounts/service";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +18,11 @@ export interface AccountSummary {
   id: string;
   name: string;
   type: string;
+  scope: string;
+  isActive: boolean;
+  /** En centimes. */
+  initialBalance: number;
+  initialBalanceDate: Date;
   isOwner: boolean;
   /** Renseigné quand le compte est joint. */
   joint: { sharedWith: string; tagOwner: string } | null;
@@ -26,11 +31,7 @@ export interface AccountSummary {
 
 /** Déchiffre un nom de compte sans faire échouer toute la page s'il est illisible. */
 export function readAccountName(encryptedName: string): string {
-  try {
-    return decrypt(encryptedName);
-  } catch {
-    return "Nom illisible";
-  }
+  return tryDecrypt(encryptedName) ?? "Nom illisible";
 }
 
 /** Nombre de demandes à examiner par la personne connectée. */
@@ -79,6 +80,10 @@ export async function listAccountSummaries(
       id: true,
       name: true,
       type: true,
+      scope: true,
+      isActive: true,
+      initialBalance: true,
+      initialBalanceDate: true,
       tagOwnerId: true,
       members: { select: { userId: true, role: true, user: { select: { email: true } } } },
       jointRequests: {
@@ -98,6 +103,10 @@ export async function listAccountSummaries(
       id: account.id,
       name: readAccountName(account.name),
       type: account.type,
+      scope: account.scope,
+      isActive: account.isActive,
+      initialBalance: account.initialBalance,
+      initialBalanceDate: account.initialBalanceDate,
       isOwner: account.members.some(
         (member) => member.userId === userId && member.role === "OWNER",
       ),

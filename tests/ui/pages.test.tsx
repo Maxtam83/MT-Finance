@@ -10,7 +10,7 @@ import InvestmentsPage from "@/app/(app)/investissements/page";
 import AppLayout from "@/app/(app)/layout";
 import DashboardPage from "@/app/(app)/page";
 import SettingsPage from "@/app/(app)/parametres/page";
-import RulesPage from "@/app/(app)/regles/page";
+import RulesAndTagsPage from "@/app/(app)/regles-tags/page";
 import LoginPage from "@/app/(auth)/login/page";
 import RootLayout, { viewport } from "@/app/layout";
 import { SplashScreen } from "@/components/organisms/splash-screen";
@@ -27,6 +27,9 @@ const mocks = vi.hoisted(() => ({
   listAccountSummaries: vi.fn(),
   listReceivedRequests: vi.fn(),
   countReceivedRequests: vi.fn(),
+  listTags: vi.fn(),
+  listRules: vi.fn(),
+  listRuleAccounts: vi.fn(),
   listPasskeys: vi.fn(),
   countOtherSessions: vi.fn(),
   allowedEmails: vi.fn(),
@@ -73,7 +76,15 @@ vi.mock("@/lib/auth/sessions", () => ({ countOtherSessions: mocks.countOtherSess
 vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
 vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn(), renamePasskey: vi.fn() }));
 vi.mock("@/actions/admin", () => ({ addAllowedEmail: vi.fn(), removeAllowedEmail: vi.fn() }));
-vi.mock("@/actions/joint-accounts", () => ({}));
+vi.mock("@/actions/joint-accounts", () => ({ requestJointAccount: vi.fn() }));
+vi.mock("@/actions/accounts", () => ({}));
+vi.mock("@/actions/tags", () => ({}));
+vi.mock("@/actions/rules", () => ({ moveRuleTo: vi.fn() }));
+vi.mock("@/lib/rules/queries", () => ({
+  listRules: mocks.listRules,
+  listRuleAccounts: mocks.listRuleAccounts,
+}));
+vi.mock("@/lib/tags/queries", () => ({ listTags: mocks.listTags }));
 
 const session = { user: { id: "u1", email: "a@x.fr", name: null, role: "USER" as const } };
 
@@ -89,6 +100,9 @@ beforeEach(() => {
   mocks.listAccountSummaries.mockResolvedValue([]);
   mocks.listReceivedRequests.mockResolvedValue([]);
   mocks.countReceivedRequests.mockResolvedValue(0);
+  mocks.listTags.mockResolvedValue([]);
+  mocks.listRules.mockResolvedValue([]);
+  mocks.listRuleAccounts.mockResolvedValue([]);
   mocks.listPasskeys.mockResolvedValue([]);
   mocks.countOtherSessions.mockResolvedValue(0);
   mocks.allowedEmails.mockResolvedValue([{ id: "w1", email: "b@x.fr" }]);
@@ -126,6 +140,43 @@ describe("gabarits", () => {
     expect(screen.getByText("MT Finance")).toHaveClass("sr-only");
     expect(screen.getByText("Finance")).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByText("MT")).not.toBeInTheDocument();
+  });
+});
+
+/** Page des règles et des tags, ouverte sans onglet choisi. */
+const RulesPage = () => RulesAndTagsPage({ searchParams: Promise.resolve({}) });
+
+describe("onglets des règles et des tags", () => {
+  /** Ouvre la page avec la valeur d'onglet donnée dans l'adresse. */
+  const open = async (onglet?: string | string[]) =>
+    render(await RulesAndTagsPage({ searchParams: Promise.resolve({ onglet }) }));
+
+  test.each([undefined, "tags", "inconnu", ["regles", "regles"]])(
+    "affiche les tags de la seule personne connectée pour « %s »",
+    async (onglet) => {
+      await open(onglet);
+
+      expect(screen.getByRole("link", { name: "Tags" })).toHaveAttribute("aria-current", "page");
+      expect(mocks.listTags).toHaveBeenCalledWith("u1");
+    },
+  );
+
+  test("affiche l'onglet des règles avec les seules données de la personne", async () => {
+    await open("regles");
+
+    expect(screen.getByRole("link", { name: "Règles" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Nouvelle règle" })).toBeInTheDocument();
+    for (const read of [mocks.listRules, mocks.listTags, mocks.listRuleAccounts]) {
+      expect(read).toHaveBeenCalledWith("u1");
+    }
+  });
+
+  test("ne lit rien quand la session est refusée", async () => {
+    mocks.requireAuth.mockRejectedValue(new RedirectSignal("/login"));
+
+    await expect(open("regles")).rejects.toBeInstanceOf(RedirectSignal);
+    expect(mocks.listRules).not.toHaveBeenCalled();
+    expect(mocks.listTags).not.toHaveBeenCalled();
   });
 });
 

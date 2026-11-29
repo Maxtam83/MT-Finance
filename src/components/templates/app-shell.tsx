@@ -3,6 +3,7 @@ import { HaloBackground } from "@/components/atoms/halo-background";
 import { AppSidebar } from "@/components/organisms/app-sidebar";
 import { BottomNav } from "@/components/organisms/bottom-nav";
 import { MobileHeader } from "@/components/organisms/mobile-header";
+import { FeedbackProvider } from "@/providers/feedback-provider";
 
 interface AppShellProps {
   isAdmin: boolean;
@@ -21,7 +22,7 @@ export function AppShell({ isAdmin, email, pendingRequestCount, children }: AppS
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileHeader />
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-12">
-          {children}
+          <FeedbackProvider>{children}</FeedbackProvider>
         </main>
       </div>
       <BottomNav isAdmin={isAdmin} pendingRequestCount={pendingRequestCount} />

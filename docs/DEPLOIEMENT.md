@@ -124,11 +124,19 @@ https://<domaine>/api/auth/callback/google
 - [ ] Un compte absent de la liste blanche est refusé avec un message clair.
 - [ ] Après retrait d'une adresse dans l'administration, la personne est déconnectée.
 - [ ] L'administration ne propose aucune action sur les comptes.
-- [ ] La personne invitée peut quitter un compte joint et le propriétaire peut arrêter le partage (à vérifier quand la création de comptes existera).
+- [ ] La personne invitée peut quitter un compte joint et le propriétaire peut arrêter le partage.
 - [ ] La console du navigateur ne signale aucune erreur `Content Security Policy`, y compris après la connexion.
 - [ ] Quatre demandes de connexion en moins de 10 secondes : la quatrième est refusée (`429`).
 - [ ] Les journaux Vercel ne contiennent pas le message `could not determine a client IP`. S'il apparaît, tous les visiteurs partagent le même compteur : corrigez avant d'ouvrir l'accès.
-- [ ] Une demande de compte joint n'ouvre aucun accès avant la validation de la personne invitée (à vérifier quand la création de comptes existera).
+- [ ] Une demande de compte joint n'ouvre aucun accès avant la validation de la personne invitée.
+- [ ] Les formulaires et les confirmations s'ouvrent dans une fenêtre sur ordinateur et sur un écran plein sur mobile ; après un succès, la liste est à jour.
+- [ ] Sur un vrai téléphone, le bouton ou le geste « retour » referme l'écran sans quitter la page, y compris sur iPhone avec l'application installée. **Pas encore essayé.**
+- [ ] Sur un vrai téléphone (Android et iPhone), dans **Règles & Tags** : toucher une règle l'ouvre ; la maintenir permet de la déplacer sans faire défiler la page, ouvrir un menu ni sélectionner du texte ; la glisser vers la gauche découvre « Supprimer » ; le défilement vertical reste fluide. **Pas encore essayé.**
+- [ ] Après un déplacement de règle, le nouvel ordre est conservé après rechargement.
+- [ ] Un compte peut être créé, modifié, archivé, réactivé puis supprimé après saisie de son nom ; la suppression est refusée tant qu'il est partagé.
+- [ ] Le bouton de copie de l'identifiant d'un compte fonctionne en HTTPS, sur ordinateur et sur mobile.
+- [ ] Un tag et une règle peuvent être créés, modifiés et supprimés dans **Règles & Tags**.
+- [ ] Une règle enregistrée annonce le nombre de transactions mises à jour. Sur un long historique, elle se termine avant la limite de durée de Vercel (**à vérifier quand l'import existera**).
 - [ ] La police et les thèmes sombre et clair s'affichent correctement.
 - [ ] Une passkey peut être ajoutée depuis les Paramètres (roue crantée) puis utilisée pour se connecter. **Ce parcours n'a pas encore été testé avec un véritable appareil.**
 - [ ] Dans les Paramètres, la passkey ajoutée apparaît dans la liste ; une fois supprimée, elle ne permet plus de se connecter.
