@@ -132,6 +132,7 @@ https://<domaine>/api/auth/callback/google
 - [ ] La police et les thèmes sombre et clair s'affichent correctement.
 - [ ] Une passkey peut être ajoutée depuis les Paramètres (roue crantée) puis utilisée pour se connecter. **Ce parcours n'a pas encore été testé avec un véritable appareil.**
 - [ ] Dans les Paramètres, la passkey ajoutée apparaît dans la liste ; une fois supprimée, elle ne permet plus de se connecter.
+- [ ] Une passkey ajoutée sans nom en reçoit un lisible, son gestionnaire est le bon, et le renommage est conservé après rechargement.
 - [ ] Avec deux navigateurs connectés, **Déconnecter les autres appareils** renvoie le second vers `/login` à sa page suivante, et laisse le premier connecté.
 - [ ] L'application s'installe sur mobile et s'ouvre sans la barre du navigateur.
 - [ ] L'icône installée montre le logo en entier, et l'animation d'ouverture se joue puis disparaît. **Ni l'icône installée ni l'animation n'ont encore été essayées sur un téléphone.**

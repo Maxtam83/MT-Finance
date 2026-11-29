@@ -237,7 +237,7 @@ Le thème **sombre** est celui du site et s'affiche par défaut. Le thème **cla
 
 ### Paramètres du compte
 
-La page `/parametres` regroupe les réglages du compte connecté : les passkeys (liste, ajout, suppression) et les sessions (déconnexion des autres appareils). Elle s'ouvre par une **roue crantée** placée près du compte, et non par une rubrique du menu :
+La page `/parametres` regroupe les réglages du compte connecté : les passkeys (liste, ajout, renommage, suppression) et les sessions (déconnexion des autres appareils). Elle s'ouvre par une **roue crantée** placée près du compte, et non par une rubrique du menu :
 
 | Écran | Roue crantée | Email et rôle |
 |---|---|---|
@@ -293,10 +293,22 @@ L'animation :
 | Risque | Protection |
 |---|---|
 | Voir ou supprimer la passkey d'une autre personne | La liste et la suppression filtrent sur l'identité tirée de la session ; les routes de Better-Auth contrôlent aussi le propriétaire (testé) |
-| Exposer les données de la clé dans la page | Seuls le nom, la date d'ajout et l'état de synchronisation sont lus |
+| Exposer les données de la clé dans la page | La page ne reçoit ni la clé publique ni les identifiants de la clé et du gestionnaire : seulement le nom, le gestionnaire reconnu, la date et la synchronisation |
 | Suppression par erreur | Confirmation obligatoire. La connexion OAuth reste disponible |
 
 L'ajout exige une connexion récente. La suppression ne l'exige pas, pour révoquer sans délai la passkey d'un appareil perdu.
+
+Pour savoir laquelle révoquer, chaque passkey affiche :
+
+| Repère | Origine |
+|---|---|
+| **Nom** | Saisi à l'ajout, modifiable ensuite. Sans saisie : le navigateur et le système qui ont lancé l'ajout (« Chrome sur Windows »), qui ne sont pas forcément l'appareil gardant la passkey, par exemple après un ajout par QR code depuis un téléphone |
+| **Gestionnaire** | Windows Hello, Apple, Google, 1Password…, s'il est reconnu (`src/lib/passkeys/providers.ts`). L'information est déclarée par l'appareil, sans preuve |
+| **Date et synchronisation** | Enregistrées par le serveur à l'ajout |
+
+Le nom choisi à l'ajout sert aussi de libellé dans le gestionnaire de mots de passe. Un renommage ultérieur ne change que le nom dans l'application.
+
+Un nom est limité à 60 caractères, sans caractère de contrôle, y compris sur les routes de Better-Auth appelées directement. Seule la personne propriétaire le voit.
 
 ### Appareil perdu ou volé
 

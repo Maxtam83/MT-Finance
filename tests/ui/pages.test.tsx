@@ -71,7 +71,7 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/auth/passkeys", () => ({ listPasskeys: mocks.listPasskeys }));
 vi.mock("@/lib/auth/sessions", () => ({ countOtherSessions: mocks.countOtherSessions }));
 vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
-vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn() }));
+vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn(), renamePasskey: vi.fn() }));
 vi.mock("@/actions/admin", () => ({ addAllowedEmail: vi.fn(), removeAllowedEmail: vi.fn() }));
 vi.mock("@/actions/joint-accounts", () => ({}));
 
@@ -200,7 +200,7 @@ describe("pages protégées", () => {
 
   test("regroupe dans les paramètres le compte, réservé au mobile, et ses seules passkeys", async () => {
     mocks.listPasskeys.mockResolvedValue(
-      ["p1", "p2"].map((id) => ({ id, name: id, createdAt: null, backedUp: false })),
+      ["p1", "p2"].map((id) => ({ id, name: id, provider: null, createdAt: null, backedUp: false })),
     );
 
     render(await SettingsPage());

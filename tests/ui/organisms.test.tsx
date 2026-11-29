@@ -49,7 +49,7 @@ vi.mock("@/actions/joint-accounts", () => ({
   stopAccountSharing: vi.fn(),
 }));
 vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
-vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn() }));
+vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn(), renamePasskey: vi.fn() }));
 // La lecture en base n'est pas nécessaire : seuls les types sont utilisés ici.
 vi.mock("@/lib/joint-accounts/queries", () => ({}));
 
@@ -341,7 +341,13 @@ describe("cartes des paramètres", () => {
   });
 
   test("liste chaque passkey avec son propre bouton de suppression", () => {
-    const passkeys = ["p1", "p2"].map((id) => ({ id, name: id, createdAt: null, backedUp: true }));
+    const passkeys = ["p1", "p2"].map((id) => ({
+      id,
+      name: id,
+      provider: null,
+      createdAt: null,
+      backedUp: true,
+    }));
 
     render(<PasskeyCard passkeys={passkeys} />);
 

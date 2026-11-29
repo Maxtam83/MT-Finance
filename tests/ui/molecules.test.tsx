@@ -24,6 +24,7 @@ import { RemoveEmailButton } from "@/components/molecules/remove-email-button";
 import { DisconnectSessionsButton } from "@/components/molecules/disconnect-sessions-button";
 import { PasskeyRow } from "@/components/molecules/passkey-row";
 import { RemovePasskeyButton } from "@/components/molecules/remove-passkey-button";
+import { RenamePasskeyForm } from "@/components/molecules/rename-passkey-form";
 import { RequestDecision } from "@/components/molecules/request-decision";
 import { SectionTitle } from "@/components/molecules/section-title";
 import { SidebarLink } from "@/components/molecules/sidebar-link";
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   addPasskey: vi.fn(),
   removePasskey: vi.fn(),
+  renamePasskey: vi.fn(),
   disconnectOtherSessions: vi.fn(),
   setTheme: vi.fn(),
   theme: { current: "dark" },
@@ -53,7 +55,10 @@ vi.mock("next-themes", () => ({
 }));
 vi.mock("@/lib/browser", () => ({ reloadTo: mocks.reloadTo }));
 vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: mocks.disconnectOtherSessions }));
-vi.mock("@/actions/passkeys", () => ({ removePasskey: mocks.removePasskey }));
+vi.mock("@/actions/passkeys", () => ({
+  removePasskey: mocks.removePasskey,
+  renamePasskey: mocks.renamePasskey,
+}));
 vi.mock("@/lib/auth/client", () => ({
   authClient: { signOut: mocks.signOut, passkey: { addPasskey: mocks.addPasskey } },
 }));
@@ -303,7 +308,13 @@ describe("ligne d'une passkey", () => {
     ["", false, "Passkey", "Non synchronisée"],
   ])("nomme et décrit la passkey « %s »", (name, backedUp, title, sync) => {
     render(
-      <PasskeyRow id="p1" name={name} backedUp={backedUp} createdAt={new Date("2026-11-28T13:05:00Z")} />,
+      <PasskeyRow
+        id="p1"
+        name={name}
+        provider={null}
+        backedUp={backedUp}
+        createdAt={new Date("2026-11-28T13:05:00Z")}
+      />,
     );
 
     expect(screen.getByText(title)).toBeInTheDocument();
@@ -317,9 +328,58 @@ describe("ligne d'une passkey", () => {
   });
 
   test("reste lisible sans date d'ajout", () => {
-    render(<PasskeyRow id="p1" name={null} backedUp={false} createdAt={null} />);
+    render(<PasskeyRow id="p1" name={null} provider={null} backedUp={false} createdAt={null} />);
 
     expect(screen.getByText("Date d'ajout inconnue")).toBeInTheDocument();
+  });
+
+  test.each([
+    ["iPhone perso", "iPhone perso", true],
+    [null, "Windows Hello", false],
+    ["Windows Hello", "Windows Hello", false],
+  ])("montre le gestionnaire sans le répéter (nom %s)", (name, title, showsProvider) => {
+    render(
+      <PasskeyRow id="p1" name={name} provider="Windows Hello" backedUp createdAt={null} />,
+    );
+
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.queryByText("Gestionnaire : Windows Hello") !== null).toBe(showsProvider);
+    expect(screen.getByRole("button", { name: new RegExp(`^Renommer ${title} `) })).toBeInTheDocument();
+  });
+
+  /** Ouvre le renommage, saisit le nom et enregistre. */
+  const rename = async (name: string) => {
+    const user = userEvent.setup();
+    render(<RenamePasskeyForm id="p1" currentName="Passkey" label="Passkey" />);
+    await user.click(screen.getByRole("button", { name: "Renommer Passkey" }));
+    const field = screen.getByLabelText("Nouveau nom");
+    expect(field).toHaveValue("Passkey");
+    expect(field).toHaveAttribute("maxlength", "60");
+    await user.clear(field);
+    await user.type(field, name);
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    return user;
+  };
+
+  test("renomme puis referme le champ", async () => {
+    mocks.renamePasskey.mockResolvedValue({ status: "success", message: "Passkey renommée." });
+
+    await rename("iPad");
+
+    await waitFor(() => expect(screen.queryByLabelText("Nouveau nom")).not.toBeInTheDocument());
+    const sent = mocks.renamePasskey.mock.calls[0]?.[1] as FormData;
+    expect(Object.fromEntries(sent.entries())).toEqual({ passkeyId: "p1", name: "iPad" });
+  });
+
+  test("garde la saisie en cas de refus, et permet de renoncer", async () => {
+    mocks.renamePasskey.mockResolvedValue({ status: "error", message: "Refusé." });
+
+    const user = await rename("iPad");
+
+    expect(await screen.findByText("Refusé.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nouveau nom")).toHaveValue("iPad");
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByLabelText("Nouveau nom")).not.toBeInTheDocument();
   });
 
   test("ne supprime qu'après confirmation, en prévenant des sessions ouvertes", async () => {
@@ -361,6 +421,25 @@ describe("ajout d'une passkey", () => {
     render(<AddPasskeyButton />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Ajouter une passkey" }));
   };
+
+  test.each([
+    ["  iPhone perso ", "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", "iPhone perso"],
+    ["", "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", "Chrome sur Windows"],
+    ["", "inconnu", undefined],
+  ])("nomme la passkey (saisie « %s », navigateur %s)", async (typed, userAgent, expected) => {
+    mocks.addPasskey.mockResolvedValue({ data: {}, error: null });
+    const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+    const user = userEvent.setup();
+    render(<AddPasskeyButton />);
+    const field = screen.getByLabelText("Nom de la nouvelle passkey (facultatif)");
+    if (typed) await user.type(field, typed);
+
+    await user.click(screen.getByRole("button", { name: "Ajouter une passkey" }));
+
+    expect(mocks.addPasskey).toHaveBeenCalledWith({ name: expected });
+    expect(field).toHaveValue("");
+    agent.mockRestore();
+  });
 
   test("confirme et rafraîchit la page", async () => {
     mocks.addPasskey.mockResolvedValue({ data: {}, error: null });
