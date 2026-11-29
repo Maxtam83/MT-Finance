@@ -262,6 +262,8 @@ Chaque changement s'applique aussitôt au passé, comptes archivés compris, et 
 
 **Recalculer** signifie appliquer toutes vos règles : une transaction qu'aucune ne reconnaît plus perd son tag et son libellé de substitution. Corriger un mot-clé trop large répare ainsi l'historique. Le libellé bancaire d'origine n'est jamais modifié.
 
+Dans la liste, une règle affiche son mot-clé, puis son effet : tag, nouveau libellé et compte, ce dernier seulement si la règle en vise un. Un tag n'affiche que ses usages réels. À partir de 768 px, les actions sont à droite ; sur mobile, elles passent sous la règle.
+
 Les libellés et les mots-clés étant chiffrés, la base ne peut pas les chercher : le serveur déchiffre et compare les transactions par lots de 500.
 
 > **Convention à respecter aux prochains lots.** Tant que `isManualEdit` vaut `false`, le tag et le libellé de substitution d'une transaction viennent uniquement des règles, qui peuvent les réécrire. La saisie manuelle et l'import devront :

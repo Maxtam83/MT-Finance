@@ -23,9 +23,9 @@ export function quote(text: string): string {
   return `«${NBSP}${text}${NBSP}»`;
 }
 
-/** Nombre suivi de son nom, accordé : « 1 règle », « 3 règles ». */
+/** Nombre suivi de son nom, accordé et jamais séparé de lui : « 1 règle », « 3 règles ». */
 export function countLabel(count: number, noun: string): string {
-  return `${count} ${noun}${count > 1 ? "s" : ""}`;
+  return `${count}${NBSP}${noun}${count > 1 ? "s" : ""}`;
 }
 
 // « en-CA » écrit les dates au format AAAA-MM-JJ.

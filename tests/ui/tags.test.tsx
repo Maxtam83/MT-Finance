@@ -7,7 +7,7 @@ import { describeTagRemoval } from "@/components/molecules/delete-tag-button";
 import { TabLinks } from "@/components/molecules/tab-links";
 import { TagsPanel } from "@/components/organisms/tags-panel";
 import { countLabel } from "@/lib/format";
-import { getTagNatureName } from "@/lib/tags/labels";
+import { describeTagUsage, getTagNatureName } from "@/lib/tags/labels";
 import type { TagSummary } from "@/lib/tags/queries";
 import { FeedbackProvider } from "@/providers/feedback-provider";
 
@@ -159,11 +159,32 @@ describe("suppression d'un tag", () => {
 
 describe("briques communes", () => {
   test("accorde les nombres", () => {
+    const space = String.fromCharCode(160);
+
     expect([0, 1, 2].map((count) => countLabel(count, "règle"))).toEqual([
-      "0 règle",
-      "1 règle",
-      "2 règles",
+      `0${space}règle`,
+      `1${space}règle`,
+      `2${space}règles`,
     ]);
+  });
+
+  test("ne permet de couper la ligne qu'après le point médian", () => {
+    const breakable = describeTagUsage({ ...tag, transactionCount: 2, ruleCount: 3 }).split(" ");
+
+    expect(breakable).toHaveLength(3);
+    expect(breakable.slice(0, -1).every((part) => part.endsWith("·"))).toBe(true);
+  });
+
+  test.each([
+    [0, 0, "Plaisir"],
+    [3, 0, "Plaisir · 3 transactions"],
+    [0, 1, "Plaisir · 1 règle"],
+    [1, 2, "Plaisir · 1 transaction · 2 règles"],
+  ])("n'affiche que les usages réels (%i, %i)", (transactionCount, ruleCount, expected) => {
+    const usage = describeTagUsage({ ...tag, transactionCount, ruleCount });
+
+    // Les espaces insécables s'affichent comme des espaces.
+    expect(usage.replace(/\s/g, " ")).toBe(expected);
   });
 
   test("nomme les natures connues et laisse les autres", () => {

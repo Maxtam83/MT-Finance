@@ -74,20 +74,55 @@ describe("liste des règles", () => {
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
-  test("décrit ce que reconnaît et fait une règle", () => {
-    render(<RuleDescription rule={rule} />);
+  /** Texte complet d'une ligne, mentions réservées aux lecteurs d'écran comprises. */
+  const lines = (container: HTMLElement) =>
+    [...container.querySelectorAll("p")].map((line) => line.textContent);
 
-    expect(screen.getByText("Contient « carrefour »")).toBeInTheDocument();
-    expect(screen.getByText("Tous les comptes")).toBeInTheDocument();
-    expect(screen.getByText("Alimentation")).toBeInTheDocument();
-    expect(screen.getByText("Libellé remplacé par « Courses »")).toBeInTheDocument();
+  test("montre le mot-clé en titre, puis son effet sur une seule ligne", () => {
+    const { container } = render(<RuleDescription rule={rule} />);
+
+    expect(lines(container)).toEqual([
+      "Mot-clé : carrefour",
+      "Tag : AlimentationNouveau libellé : Courses",
+    ]);
+    const [title, details] = container.querySelectorAll("p");
+    // Deux styles seulement : le titre, puis les détails.
+    expect(title).toHaveClass("text-base", "font-semibold");
+    expect(details).toHaveClass("text-sm", "text-muted-foreground");
+    for (const part of details?.querySelectorAll("*") ?? []) {
+      expect(part.getAttribute("class") ?? "").not.toMatch(/(?:^| )(?:text-(?:xs|base|foreground)|font-)/);
+    }
+  });
+
+  test("n'indique le compte que si la règle en vise un", () => {
+    const { container, rerender } = render(<RuleDescription rule={rule} />);
+    expect(container).not.toHaveTextContent("Compte :");
+
+    rerender(
+      <RuleDescription
+        rule={{ ...rule, tag: null, replacementLabel: null, accountId: "a1", accountName: "Courant" }}
+      />,
+    );
+
+    expect(lines(container)).toEqual(["Mot-clé : carrefour", "Compte : Courant"]);
+  });
+
+  test("n'ajoute pas de ligne vide à une règle qui n'a plus aucun effet", () => {
+    const { container } = render(
+      <RuleDescription rule={{ ...rule, tag: null, replacementLabel: null, status: "empty" }} />,
+    );
+
+    expect(lines(container)).toEqual([
+      "Mot-clé : carrefour",
+      "Sans effet : ajoutez un tag ou un libellé, ou supprimez cette règle.",
+    ]);
   });
 
   test.each([
-    ["inactive" as const, "Inactive"],
-    ["empty" as const, "Sans effet"],
-    ["unreadable" as const, "Illisible"],
-  ])("signale une règle « %s »", (status, badge) => {
+    ["inactive" as const, /^Inactive : sur ce compte joint/],
+    ["empty" as const, /^Sans effet : /],
+    ["unreadable" as const, /^Illisible : son mot-clé/],
+  ])("signale une règle « %s » avec une phrase d'explication", (status, note) => {
     render(
       <RuleDescription
         rule={{
@@ -102,11 +137,11 @@ describe("liste des règles", () => {
       />,
     );
 
-    expect(screen.getByText(badge)).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
     expect(
       screen.getByText(status === "inactive" ? "Commun" : "Compte non accessible"),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Libellé remplacé/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Nouveau libellé :")).not.toBeInTheDocument();
     expect(screen.queryByText("Règle illisible") !== null).toBe(status === "unreadable");
   });
 });

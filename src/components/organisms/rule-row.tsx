@@ -28,17 +28,16 @@ export function RuleRow({ rule, rank, isLast, tags, accounts }: RuleRowProps) {
       : `Règle ${rank} : contient ${quote(rule.pattern)}.`;
 
   return (
-    <li className="flex flex-wrap items-start gap-3 px-4 py-3">
+    // Sur mobile, les actions passent sous la règle ; à partir de 768 px, à sa droite.
+    <li className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 px-4 py-3 md:grid-cols-[auto_1fr_auto] md:items-center">
       <span
         aria-label={`Priorité ${rank}`}
         className="flex size-7 shrink-0 items-center justify-center rounded-full border border-brand/20 bg-brand/10 text-xs font-semibold text-brand"
       >
         {rank}
       </span>
-      <div className="min-w-40 flex-1">
-        <RuleDescription rule={rule} />
-      </div>
-      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end">
+      <RuleDescription rule={rule} />
+      <div className="col-span-2 -mr-2 flex items-center justify-end md:col-span-1">
         <MoveRuleButtons ruleId={rule.id} label={label} isFirst={rank === 1} isLast={isLast} />
         <ActionDialog
           title="Modifier la règle"
