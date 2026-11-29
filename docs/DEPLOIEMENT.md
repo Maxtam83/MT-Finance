@@ -137,6 +137,10 @@ https://<domaine>/api/auth/callback/google
 - [ ] Le bouton de copie de l'identifiant d'un compte fonctionne en HTTPS, sur ordinateur et sur mobile.
 - [ ] Un tag et une règle peuvent être créés, modifiés et supprimés dans **Règles & Tags**.
 - [ ] Une règle enregistrée annonce le nombre de transactions mises à jour. Sur un long historique, elle se termine avant la limite de durée de Vercel (**à vérifier quand l'import existera**).
+- [ ] Une dépense, un revenu et un virement entre deux comptes se saisissent ; les deux soldes sont justes.
+- [ ] La recherche d'un historique trouve un libellé sans que le texte apparaisse dans l'adresse ni dans les journaux Vercel.
+- [ ] Sur un compte joint, l'autre membre ne voit à la saisie que les tags déjà présents sur ce compte.
+- [ ] Sur un vrai téléphone, le bouton « + » ne masque ni la dernière ligne d'une liste ni les messages, et le clavier numérique s'ouvre sur le montant. **Pas encore essayé.**
 - [ ] La police et les thèmes sombre et clair s'affichent correctement.
 - [ ] Une passkey peut être ajoutée depuis les Paramètres (roue crantée) puis utilisée pour se connecter. **Ce parcours n'a pas encore été testé avec un véritable appareil.**
 - [ ] Dans les Paramètres, la passkey ajoutée apparaît dans la liste ; une fois supprimée, elle ne permet plus de se connecter.
@@ -185,6 +189,8 @@ Faites-le dans cet ordre :
 2. `npm run db:deploy:turso:check`
 3. `npm run db:deploy:turso`
 4. Poussez le code sur `main`.
+
+> **Lot 3 :** la migration `transaction_transfers_hidden` ajoute les colonnes `transferId` et `hiddenAt`. Elle n'efface rien et reste compatible avec l'ancien code. Appliquez-la **avant** de pousser sur `main`, sinon les pages échoueront. Une prévisualisation Vercel reliée à la même base en a aussi besoin.
 
 Entre les étapes 3 et 4, l'ancien code tourne sur le nouveau schéma. Une migration doit donc rester compatible avec lui. Pour supprimer ou renommer une colonne, procédez en deux livraisons : ajoutez d'abord la nouvelle forme et déployez le code qui l'utilise, puis supprimez l'ancienne.
 

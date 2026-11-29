@@ -16,9 +16,15 @@ export const nextHeadersMock = {
   cookies: async () => ({ get: () => undefined, set: () => {}, getAll: () => [] }),
 };
 
+/** Signale une page introuvable, comme le fait `notFound()` dans Next.js. */
+export class NotFoundSignal extends Error {}
+
 export const nextNavigationMock = {
   redirect: (destination: string): never => {
     throw new RedirectSignal(destination);
+  },
+  notFound: (): never => {
+    throw new NotFoundSignal("page introuvable");
   },
 };
 

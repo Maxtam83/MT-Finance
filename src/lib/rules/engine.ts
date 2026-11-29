@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { encrypt, tryDecrypt } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import { normalizeForMatch, resolveOutcome, ruleMatches } from "@/lib/rules/matching";
-import type { MatchRule, OutcomeRule } from "@/lib/rules/matching";
+import type { MatchRule, Outcome, OutcomeRule } from "@/lib/rules/matching";
 import { RULE_ORDER, ruleAccountsFilter } from "@/lib/rules/scope";
 
 /*
@@ -61,6 +61,16 @@ async function loadOutcomeRules(userId: string): Promise<OutcomeRule[]> {
       },
     ];
   });
+}
+
+/** Tag et libellé que les règles d'une personne donnent à une opération. */
+export async function findRuleOutcome(
+  userId: string,
+  accountId: string,
+  rawLabel: string,
+): Promise<Outcome> {
+  const rules = await loadOutcomeRules(userId);
+  return resolveOutcome(rules, { accountId, haystack: normalizeForMatch(rawLabel) });
 }
 
 /**
@@ -136,7 +146,8 @@ export async function reapplyRules(userId: string, scopes: readonly RuleScope[])
   const rules = await loadOutcomeRules(userId);
   // Répété dans chaque écriture : une correction manuelle ou un changement de
   // référent survenu pendant le calcul empêche la mise à jour.
-  const guard = { isManualEdit: false, account: ruleAccountsFilter(userId) };
+  // Une opération masquée est recalculée à sa restauration, pas avant.
+  const guard = { isManualEdit: false, hiddenAt: null, account: ruleAccountsFilter(userId) };
   // Si chaque portée vise un compte précis, les autres ne sont pas lus.
   const targetedAccounts = triggers.flatMap(({ accountId }) => (accountId ? [accountId] : []));
   const accountClause =

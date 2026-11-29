@@ -21,7 +21,8 @@ interface GestureRowProps {
   editTitle: string;
   /** Formulaire de modification ; il reçoit de quoi refermer son écran. */
   editContent: (close: () => void) => ReactNode;
-  removal: RemovalSettings;
+  /** Absent quand la ligne ne peut pas être supprimée : le glissement est alors inactif. */
+  removal?: RemovalSettings;
   reordering?: RowReordering;
   /** Disposition du contenu de la ligne. */
   className: string;
@@ -60,7 +61,7 @@ export function GestureRow({
   const { rowRef, surfaceRef, offset, isSwiping, close, surfaceHandlers } = useRowGestures({
     onTap: () => (isMoving ? reordering?.onSelect() : openScreen("edit")),
     holdDrag: reordering?.drag,
-    canSwipe: !isMoving,
+    canSwipe: !isMoving && removal !== undefined,
   });
 
   return (
@@ -125,26 +126,28 @@ export function GestureRow({
       ) : null}
       <Dialog open={screen.isOpen} onOpenChange={screen.setOpen}>
         <DialogContent
-          title={view === "edit" ? editTitle : removal.title}
+          title={view === "removal" && removal ? removal.title : editTitle}
           description={subject}
         >
-          {view === "edit" ? (
+          {view === "removal" && removal ? (
+            <ConfirmForm {...removal} onDone={screen.close} />
+          ) : (
             <>
               {editContent(screen.close)}
               {/* La suppression reste possible sans le geste, au clavier comme au lecteur d'écran. */}
-              <Button
-                type="button"
-                variant="destructive"
-                size="lg"
-                className="w-full"
-                onClick={() => setView("removal")}
-              >
-                <Trash2 aria-hidden />
-                {removal.title}
-              </Button>
+              {removal ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => setView("removal")}
+                >
+                  <Trash2 aria-hidden />
+                  {removal.title}
+                </Button>
+              ) : null}
             </>
-          ) : (
-            <ConfirmForm {...removal} onDone={screen.close} />
           )}
         </DialogContent>
       </Dialog>

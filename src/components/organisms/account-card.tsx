@@ -1,4 +1,6 @@
-import { Users, Wallet } from "lucide-react";
+import { ReceiptText, Users, Wallet } from "lucide-react";
+import Link from "next/link";
+import { buttonVariants } from "@/components/atoms/button";
 import { Card, CardContent } from "@/components/atoms/card";
 import { AccountBadges } from "@/components/molecules/account-badges";
 import { AccountIdField } from "@/components/molecules/account-id-field";
@@ -35,6 +37,14 @@ export function AccountCard({ account, today }: { account: AccountSummary; today
             { term: "Date de départ", value: formatDate(account.initialBalanceDate) },
           ]}
         />
+        <Link
+          href={`/comptes/${id}`}
+          className={buttonVariants({ variant: "outline", size: "lg" })}
+          aria-label={`Voir les opérations du compte ${name}`}
+        >
+          <ReceiptText aria-hidden />
+          Voir les opérations
+        </Link>
         <AccountIdField accountId={id} accountName={name} />
         <AccountSharing account={account} />
         {isOwner ? (

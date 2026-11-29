@@ -20,6 +20,7 @@ export function MoveModeBar({ canMoveUp, canMoveDown, onUp, onDown, onDone }: Mo
   return (
     <div
       role="group"
+      data-slot="move-mode-bar"
       aria-label="Déplacement des règles"
       className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 rounded-3xl border border-glass-border bg-popover p-2 shadow-card md:hidden"
     >
