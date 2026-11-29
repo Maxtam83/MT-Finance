@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AccessManagementCard } from "@/components/organisms/access-management-card";
 import { AccountCard } from "@/components/organisms/account-card";
+import { AccountIdentityCard } from "@/components/organisms/account-identity-card";
 import { AccountsSection } from "@/components/organisms/accounts-section";
 import { AppSidebar } from "@/components/organisms/app-sidebar";
 import { BottomNav } from "@/components/organisms/bottom-nav";
@@ -11,9 +12,10 @@ import { LoginCard } from "@/components/organisms/login-card";
 import { MobileHeader } from "@/components/organisms/mobile-header";
 import { PasskeyCard } from "@/components/organisms/passkey-card";
 import { ReceivedRequestsSection } from "@/components/organisms/received-requests-section";
-import { SessionCard } from "@/components/organisms/session-card";
+import { SessionsCard } from "@/components/organisms/sessions-card";
 import { ShareAccountForm } from "@/components/organisms/share-account-form";
 import { SignInPanel } from "@/components/organisms/sign-in-panel";
+import { SplashScreen } from "@/components/organisms/splash-screen";
 import type { AccountSummary, ReceivedRequest } from "@/lib/joint-accounts/queries";
 
 const mocks = vi.hoisted(() => ({
@@ -22,10 +24,11 @@ const mocks = vi.hoisted(() => ({
   passkey: vi.fn(),
   addAllowedEmail: vi.fn(),
   requestJointAccount: vi.fn(),
+  pathname: { current: "/comptes" },
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/comptes",
+  usePathname: () => mocks.pathname.current,
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "dark", setTheme: vi.fn() }) }));
@@ -45,6 +48,8 @@ vi.mock("@/actions/joint-accounts", () => ({
   leaveSharedAccount: vi.fn(),
   stopAccountSharing: vi.fn(),
 }));
+vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
+vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn(), renamePasskey: vi.fn() }));
 // La lecture en base n'est pas nécessaire : seuls les types sont utilisés ici.
 vi.mock("@/lib/joint-accounts/queries", () => ({}));
 
@@ -71,7 +76,9 @@ const sentFields = (action: ReturnType<typeof vi.fn>) =>
   Object.fromEntries((action.mock.calls[0]?.[1] as FormData).entries());
 
 beforeEach(() => {
-  for (const mock of Object.values(mocks)) mock.mockReset();
+  for (const mock of Object.values(mocks)) {
+    if ("mockReset" in mock) mock.mockReset();
+  }
 });
 
 describe("liste blanche", () => {
@@ -238,6 +245,56 @@ describe("navigation", () => {
   });
 });
 
+describe("accès aux paramètres", () => {
+  beforeEach(() => {
+    mocks.pathname.current = "/comptes";
+  });
+
+  /** Affiche les deux emplacements de la roue crantée : menu latéral et en-tête mobile. */
+  const renderBoth = () =>
+    render(
+      <>
+        <AppSidebar isAdmin email="a@x.fr" pendingRequestCount={0} />
+        <MobileHeader />
+      </>,
+    );
+
+  test("se fait par une roue crantée sur ordinateur et sur mobile, hors des rubriques", () => {
+    renderBoth();
+
+    const links = screen.getAllByRole("link", { name: "Paramètres" });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute("href", "/parametres");
+      expect(link).not.toHaveAttribute("aria-current");
+      expect(link.closest("nav")).toBeNull();
+    }
+  });
+
+  test("signale que la page des paramètres est affichée", () => {
+    mocks.pathname.current = "/parametres";
+
+    renderBoth();
+
+    for (const link of screen.getAllByRole("link", { name: "Paramètres" })) {
+      expect(link).toHaveAttribute("aria-current", "page");
+    }
+    // La valeur est remise en place pour les tests suivants.
+    mocks.pathname.current = "/comptes";
+  });
+
+  test.each([
+    [true, "ADMIN"],
+    [false, "USER"],
+  ])("affiche le rôle près de l'email dans le menu latéral (%s)", (isAdmin, role) => {
+    render(<AppSidebar isAdmin={isAdmin} email="a@x.fr" pendingRequestCount={0} />);
+
+    const email = screen.getByText("a@x.fr");
+    expect(email).toHaveAttribute("title", "a@x.fr");
+    expect(email.parentElement).toHaveTextContent(`a@x.fr${role}`);
+  });
+});
+
 describe("demandes en attente dans la navigation", () => {
   test("sont signalées sur « Comptes » seulement, sur ordinateur et sur mobile", () => {
     render(
@@ -255,21 +312,66 @@ describe("demandes en attente dans la navigation", () => {
   });
 });
 
-describe("cartes d'accueil", () => {
-  test.each(["ADMIN" as const, "USER" as const])("rappelle le rôle %s", (role) => {
-    render(<SessionCard email="a@x.fr" role={role} />);
+describe("animation d'ouverture", () => {
+  test("montre le logo sans le faire lire par les lecteurs d'écran", () => {
+    const { container } = render(<SplashScreen />);
+
+    const splash = container.querySelector("[data-slot='splash-screen']");
+    expect(splash).toHaveClass("splash");
+    expect(splash).toHaveAttribute("aria-hidden", "true");
+    expect(splash?.querySelector("[data-slot='animated-brand-mark']")).not.toBeNull();
+    expect(splash?.querySelector(".splash-wordmark")).toHaveTextContent("Finance");
+  });
+});
+
+describe("cartes des paramètres", () => {
+  test.each(["ADMIN" as const, "USER" as const])("rappelle le compte et le rôle %s", (role) => {
+    render(<AccountIdentityCard email="a@x.fr" role={role} />);
 
     expect(screen.getByText(role)).toBeInTheDocument();
     expect(screen.getByText("a@x.fr")).toBeInTheDocument();
   });
 
-  test.each([
-    [0, /Aucune passkey enregistrée/],
-    [2, "Passkeys enregistrées : 2."],
-  ])("compte %i passkey(s)", (count, expected) => {
-    render(<PasskeyCard passkeyCount={count} />);
+  test("invite à ajouter une première passkey, sans liste vide", () => {
+    render(<PasskeyCard passkeys={[]} />);
 
-    expect(screen.getByText(expected)).toBeInTheDocument();
+    expect(screen.getByText(/Aucune passkey enregistrée/)).toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ajouter une passkey" })).toBeInTheDocument();
+  });
+
+  test("liste chaque passkey avec son propre bouton de suppression", () => {
+    const passkeys = ["p1", "p2"].map((id) => ({
+      id,
+      name: id,
+      provider: null,
+      createdAt: null,
+      backedUp: true,
+    }));
+
+    render(<PasskeyCard passkeys={passkeys} />);
+
+    expect(screen.getByText("Passkeys enregistrées : 2.")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Supprimer p[12] / })).toHaveLength(2);
+  });
+});
+
+describe("carte des sessions", () => {
+  test("ne propose rien quand seule la session en cours est ouverte", () => {
+    render(<SessionsCard otherSessionCount={0} />);
+
+    expect(screen.getByText(/Aucune autre session ouverte/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  test("annonce les autres sessions et propose de les fermer", () => {
+    render(<SessionsCard otherSessionCount={2} />);
+
+    expect(screen.getByText(/Autres sessions ouvertes : 2\./)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Déconnecter les autres appareils" }),
+    ).toBeInTheDocument();
   });
 });
 

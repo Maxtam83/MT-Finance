@@ -23,7 +23,7 @@ Application web de gestion de finances personnelles et de patrimoine : interface
 
 - **Node.js 24.x** et npm ([nodejs.org](https://nodejs.org))
 - **git**
-- Un compte **GitHub**, pour créer l'application de connexion
+- Un compte **GitHub** ou **Google**, pour créer l'accès de connexion
 
 Aucun serveur de base de données n'est à installer : en local, la base est le fichier `dev.db`.
 
@@ -59,7 +59,11 @@ Générez **deux** valeurs différentes, pour `ENCRYPTION_KEY` et `BETTER_AUTH_S
 npm run key:generate
 ```
 
-### 3. Créer l'application OAuth GitHub de développement
+### 3. Créer l'accès de connexion de développement
+
+Configurez au moins l'un des deux fournisseurs. Laissez vides les variables de celui que vous n'utilisez pas.
+
+#### GitHub
 
 Sur GitHub : **Settings → Developer settings → OAuth Apps → New OAuth App**.
 
@@ -70,14 +74,31 @@ Sur GitHub : **Settings → Developer settings → OAuth Apps → New OAuth App*
 
 Copiez le *Client ID* dans `GITHUB_CLIENT_ID`, puis générez un *client secret* pour `GITHUB_CLIENT_SECRET`.
 
+#### Google
+
+Dans la console Google Cloud, ouvrez [Google Auth Platform → Clients](https://console.developers.google.com/auth/clients).
+
+1. Créez un client de type **Web application** (« Application Web »).
+2. Dans **Authorized redirect URIs** (« URI de redirection autorisés »), ajoutez exactement :
+
+   ```text
+   http://localhost:3000/api/auth/callback/google
+   ```
+
+   Ne la placez pas dans **Authorized JavaScript origins** (« Origines JavaScript autorisées ») : l'application n'en a pas besoin.
+3. Copiez l'identifiant dans `GOOGLE_CLIENT_ID` et le secret dans `GOOGLE_CLIENT_SECRET`. Google n'affiche le secret qu'à la création du client.
+4. Redémarrez `npm run dev` après avoir modifié `.env`.
+
+Selon Google, un changement de ces réglages peut mettre **de 5 minutes à quelques heures** à s'appliquer. L'application ne demande que l'adresse email et le profil : dans ce cas, un projet au statut « Testing » n'impose pas de déclarer des utilisateurs de test.
+
 ### 4. Définir l'administrateur
 
-`ADMIN_EMAIL` doit être l'adresse que GitHub transmet à l'application :
+`ADMIN_EMAIL` doit être l'adresse que le fournisseur transmet à l'application. Avec **GitHub** :
 
 - si votre profil GitHub affiche un **email public**, c'est celui-là ;
 - sinon, c'est votre **email principal**.
 
-Dans les deux cas, l'adresse doit être vérifiée chez GitHub.
+Avec **Google**, c'est l'adresse du compte Google utilisé pour vous connecter. Dans tous les cas, l'adresse doit être vérifiée chez le fournisseur.
 
 ### 5. Créer la base locale et lancer l'application
 
@@ -97,9 +118,9 @@ Relancez `npm install` puis `npm run db:setup` : les nouvelles migrations sont a
 
 ### Premier accès
 
-1. Connectez-vous avec GitHub : le compte `ADMIN_EMAIL` reçoit le rôle `ADMIN`.
+1. Connectez-vous avec GitHub ou Google : le compte `ADMIN_EMAIL` reçoit le rôle `ADMIN`.
 2. Dans **Administration**, autorisez les adresses des autres personnes.
-3. Sur le **Dashboard**, ajoutez si vous le souhaitez une passkey pour les connexions suivantes.
+3. Dans les **Paramètres** (roue crantée), ajoutez si vous le souhaitez une passkey pour les connexions suivantes.
 
 ## Variables d'environnement
 
@@ -214,6 +235,48 @@ Il reprend l'identité de [maxime-tamarin.fr](https://maxime-tamarin.fr) ; tous 
 
 Le thème **sombre** est celui du site et s'affiche par défaut. Le thème **clair** en est dérivé : le site n'en propose pas, et le bleu y est assombri pour rester lisible.
 
+### Paramètres du compte
+
+La page `/parametres` regroupe les réglages du compte connecté : les passkeys (liste, ajout, renommage, suppression) et les sessions (déconnexion des autres appareils). Elle s'ouvre par une **roue crantée** placée près du compte, et non par une rubrique du menu :
+
+| Écran | Roue crantée | Email et rôle |
+|---|---|---|
+| Ordinateur (768 px et plus) | En bas du menu latéral, à côté du bouton de thème | Juste au-dessus de la roue |
+| Mobile | Dans l'en-tête, à côté du bouton de thème | En tête de la page Paramètres |
+
+### Logo et animation d'ouverture
+
+| Élément | Fichier |
+|---|---|
+| Tracés, couleurs et traits de plume | `src/lib/brand-logo.ts` |
+| Lettres communes aux deux logos | `src/components/atoms/logo-parts.tsx` |
+| Logo fixe (titre de connexion, navigation) | `src/components/atoms/brand-mark.tsx` |
+| Logo animé (ouverture) | `src/components/atoms/animated-brand-mark.tsx` |
+| Favicon | `src/app/icon.svg` |
+| Icône Apple et icônes de la PWA | `src/app/apple-icon.png`, `public/icons/` |
+
+Sur l'écran de connexion, le logo remplace les lettres « MT » devant « Finance ». Les lecteurs d'écran lisent « MT Finance ».
+
+Les icônes PNG montrent le logo sur le fond sombre `#06090d`. Après un changement de logo, remplacez `src/app/icon.svg`, les tracés de `brand-logo.ts` et **toutes** les icônes. La version « maskable » doit garder une marge, car les téléphones en rognent les bords. Un test vérifie que les tracés et les couleurs de l'application sont ceux de `icon.svg`.
+
+À l'ouverture, `SplashScreen` anime le logo pendant 2 secondes (styles dans `src/app/globals.css`) :
+
+| Début | Étape |
+|---|---|
+| 0,00 s | Le « M » se construit : montant gauche, diagonale, montant droit |
+| 0,40 s | Le « T » est tracé comme à la plume (boucle, hampe, puis barre), et une lueur s'allume derrière le logo |
+| 1,08 s | « Finance » se dévoile |
+| 1,24 s | Un reflet balaie le logo |
+| 1,65 s | L'ensemble s'avance et s'efface |
+
+Le « T » est découvert par un masque : deux traits épais, les « traits de plume », suivent son centre. Si vous les modifiez dans `brand-logo.ts`, ajustez les longueurs `splash-pen-*` de `globals.css`. Les tests vérifient ces longueurs et la durée de 2 secondes, mais **pas** que la plume est assez large pour découvrir toute la lettre : contrôlez-le à l'écran.
+
+L'animation :
+
+- se joue à chaque chargement complet (ouverture, actualisation, retour après connexion), mais pas en changeant de page dans l'application ;
+- fonctionne en CSS et SVG, sans JavaScript ni bibliothèque, et sans bloquer les clics ;
+- est désactivée si le système demande de **réduire les animations**.
+
 ## Sécurité
 
 ### Accès
@@ -224,6 +287,42 @@ Le thème **sombre** est celui du site et s'affiche par défaut. Le thème **cla
 - L'administrateur gère uniquement la liste blanche : il n'a aucun pouvoir sur les comptes ni sur leur partage.
 - Les jetons OAuth sont chiffrés en base avec une clé liée à `BETTER_AUTH_SECRET`.
 - En-têtes HTTP : `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy` (`next.config.ts`), complétés par une [politique de sécurité du contenu](#politique-de-sécurité-du-contenu).
+
+### Passkeys
+
+| Risque | Protection |
+|---|---|
+| Voir ou supprimer la passkey d'une autre personne | La liste et la suppression filtrent sur l'identité tirée de la session ; les routes de Better-Auth contrôlent aussi le propriétaire (testé) |
+| Exposer les données de la clé dans la page | La page ne reçoit ni la clé publique ni les identifiants de la clé et du gestionnaire : seulement le nom, le gestionnaire reconnu, la date et la synchronisation |
+| Suppression par erreur | Confirmation obligatoire. La connexion OAuth reste disponible |
+
+L'ajout exige une connexion récente. La suppression ne l'exige pas, pour révoquer sans délai la passkey d'un appareil perdu.
+
+Pour savoir laquelle révoquer, chaque passkey affiche :
+
+| Repère | Origine |
+|---|---|
+| **Nom** | Saisi à l'ajout, modifiable ensuite. Sans saisie : le navigateur et le système qui ont lancé l'ajout (« Chrome sur Windows »), qui ne sont pas forcément l'appareil gardant la passkey, par exemple après un ajout par QR code depuis un téléphone |
+| **Gestionnaire** | Windows Hello, Apple, Google, 1Password…, s'il est reconnu (`src/lib/passkeys/providers.ts`). L'information est déclarée par l'appareil, sans preuve |
+| **Date et synchronisation** | Enregistrées par le serveur à l'ajout |
+
+Le nom choisi à l'ajout sert aussi de libellé dans le gestionnaire de mots de passe. Un renommage ultérieur ne change que le nom dans l'application.
+
+Un nom est limité à 60 caractères, sans caractère de contrôle, y compris sur les routes de Better-Auth appelées directement. Seule la personne propriétaire le voit.
+
+### Appareil perdu ou volé
+
+1. Supprimez sa **passkey** dans les Paramètres.
+2. S'il peut avoir gardé un compte **GitHub ou Google** ouvert, fermez cette session chez le fournisseur et sécurisez le compte.
+3. Dans les Paramètres, utilisez **Déconnecter les autres appareils**.
+
+L'ordre compte : un appareil déconnecté en premier pourrait se reconnecter avec ce qui n'a pas encore été révoqué.
+
+| Risque | Protection |
+|---|---|
+| Fermer les sessions d'une autre personne | L'action ne reçoit aucun identifiant : la session en cours désigne la personne (testé) |
+| Une session fermée reste utilisable | Les sessions sont relues en base à chaque requête protégée, sans cache par cookie |
+| Une session volée sert à déconnecter les autres appareils | Aucune connexion récente n'est exigée, pour réagir sans délai. La personne peut se reconnecter, puis fermer à son tour la session volée |
 
 ### Compte joint
 
@@ -320,8 +419,8 @@ npm test
 | Symptôme | Cause probable |
 |---|---|
 | `Variables d'environnement invalides` | `.env` incomplet : le message nomme chaque variable en cause |
-| GitHub signale une erreur de `redirect_uri` | L'URL de callback ne correspond pas à `BETTER_AUTH_URL` |
-| L'administrateur est refusé | `ADMIN_EMAIL` diffère de l'adresse transmise par GitHub (voir l'étape 4) |
+| Erreur `redirect_uri_mismatch` (Google) ou `redirect_uri` (GitHub) | L'adresse déclarée chez le fournisseur n'est pas **exactement** `<BETTER_AUTH_URL>/api/auth/callback/google` (ou `/github`) : `http` ou `https`, port, casse et barre finale compris. Chez Google, vérifiez qu'elle est dans **Authorized redirect URIs** du client dont l'identifiant figure dans `.env`, puis patientez : le changement n'est pas toujours immédiat |
+| L'administrateur est refusé | `ADMIN_EMAIL` diffère de l'adresse transmise par le fournisseur (voir l'étape 4) |
 | Erreur `429` à la connexion | Limite de débit en production : attendez quelques secondes |
 | Impossible d'ajouter une passkey | La session est trop ancienne : reconnectez-vous |
 | Erreur `no such table` après une mise à jour | Lancez `npm run db:setup` |

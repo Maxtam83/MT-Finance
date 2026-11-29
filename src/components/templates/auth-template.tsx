@@ -13,9 +13,14 @@ export function AuthTemplate({ children }: { children: ReactNode }) {
       </div>
 
       <div className="flex max-w-xl flex-col items-center gap-5 text-center">
-        <BrandMark />
-        <h1 className="text-5xl font-extrabold tracking-tight md:text-6xl">
-          MT <span className="text-gradient">Finance</span>
+        {/* Le logo repose sur la ligne du texte et son « M » a la hauteur des majuscules. */}
+        <h1 className="flex items-baseline justify-center gap-[0.18em] text-5xl font-extrabold tracking-tight md:text-6xl">
+          {/* Le logo dessine « MT » : les lecteurs d'écran reçoivent le nom entier ici. */}
+          <span className="sr-only">MT Finance</span>
+          <BrandMark className="h-[0.93em]" />
+          <span aria-hidden className="text-gradient">
+            Finance
+          </span>
         </h1>
         <p className="text-lg text-muted-foreground md:text-xl">
           Vos finances personnelles et votre patrimoine, au même endroit.

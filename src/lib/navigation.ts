@@ -17,6 +17,9 @@ export interface NavItem {
   adminOnly?: boolean;
 }
 
+/** Les paramètres s'ouvrent par la roue crantée : ce n'est pas une rubrique du menu. */
+export const SETTINGS_PATH = "/parametres";
+
 const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Dashboard", shortLabel: "Accueil", icon: LayoutDashboard },
   { href: "/comptes", label: "Comptes", shortLabel: "Comptes", icon: Wallet },

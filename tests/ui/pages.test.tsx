@@ -9,9 +9,11 @@ import ImportPage from "@/app/(app)/import/page";
 import InvestmentsPage from "@/app/(app)/investissements/page";
 import AppLayout from "@/app/(app)/layout";
 import DashboardPage from "@/app/(app)/page";
+import SettingsPage from "@/app/(app)/parametres/page";
 import RulesPage from "@/app/(app)/regles/page";
 import LoginPage from "@/app/(auth)/login/page";
 import RootLayout, { viewport } from "@/app/layout";
+import { SplashScreen } from "@/components/organisms/splash-screen";
 import { AppShell } from "@/components/templates/app-shell";
 import { AuthTemplate } from "@/components/templates/auth-template";
 import { PageTemplate } from "@/components/templates/page-template";
@@ -25,7 +27,8 @@ const mocks = vi.hoisted(() => ({
   listAccountSummaries: vi.fn(),
   listReceivedRequests: vi.fn(),
   countReceivedRequests: vi.fn(),
-  passkeyCount: vi.fn(),
+  listPasskeys: vi.fn(),
+  countOtherSessions: vi.fn(),
   allowedEmails: vi.fn(),
   users: vi.fn(),
   nonce: { current: null as string | null },
@@ -61,11 +64,14 @@ vi.mock("@/lib/joint-accounts/queries", () => ({
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    passkey: { count: mocks.passkeyCount },
     allowedEmail: { findMany: mocks.allowedEmails },
     user: { findMany: mocks.users },
   },
 }));
+vi.mock("@/lib/auth/passkeys", () => ({ listPasskeys: mocks.listPasskeys }));
+vi.mock("@/lib/auth/sessions", () => ({ countOtherSessions: mocks.countOtherSessions }));
+vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
+vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn(), renamePasskey: vi.fn() }));
 vi.mock("@/actions/admin", () => ({ addAllowedEmail: vi.fn(), removeAllowedEmail: vi.fn() }));
 vi.mock("@/actions/joint-accounts", () => ({}));
 
@@ -83,7 +89,8 @@ beforeEach(() => {
   mocks.listAccountSummaries.mockResolvedValue([]);
   mocks.listReceivedRequests.mockResolvedValue([]);
   mocks.countReceivedRequests.mockResolvedValue(0);
-  mocks.passkeyCount.mockResolvedValue(0);
+  mocks.listPasskeys.mockResolvedValue([]);
+  mocks.countOtherSessions.mockResolvedValue(0);
   mocks.allowedEmails.mockResolvedValue([{ id: "w1", email: "b@x.fr" }]);
   mocks.users.mockResolvedValue([{ email: "admin@mt-finance.test" }]);
 });
@@ -105,6 +112,21 @@ describe("gabarits", () => {
     expect(screen.getByRole("heading", { name: "MT Finance" })).toBeInTheDocument();
     expect(screen.getByText("formulaire")).toBeInTheDocument();
   });
+
+  test("remplacent le « MT » du titre de connexion par le logo", () => {
+    const { container } = render(<AuthTemplate>formulaire</AuthTemplate>);
+
+    const title = screen.getByRole("heading", { level: 1, name: "MT Finance" });
+    const logos = container.querySelectorAll<SVGElement>("[data-slot='brand-mark']");
+
+    // Un seul logo, placé dans le titre : aucun autre au-dessus.
+    expect(logos).toHaveLength(1);
+    expect(title).toContainElement(logos[0] ?? null);
+    // « MT » n'est plus écrit à l'écran : seuls les lecteurs d'écran le reçoivent.
+    expect(screen.getByText("MT Finance")).toHaveClass("sr-only");
+    expect(screen.getByText("Finance")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByText("MT")).not.toBeInTheDocument();
+  });
 });
 
 describe("pages protégées", () => {
@@ -114,6 +136,7 @@ describe("pages protégées", () => {
     ["Import", ImportPage],
     ["Investissements", InvestmentsPage],
     ["Dashboard", DashboardPage],
+    ["Paramètres", SettingsPage],
   ])("« %s » exige une session avant de s'afficher", async (title, Page) => {
     render(await Page());
 
@@ -121,13 +144,23 @@ describe("pages protégées", () => {
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
   });
 
-  test.each([AccountsPage, RulesPage, ImportPage, InvestmentsPage, DashboardPage, AppLayout])(
+  test.each([
+    AccountsPage,
+    RulesPage,
+    ImportPage,
+    InvestmentsPage,
+    DashboardPage,
+    SettingsPage,
+    AppLayout,
+  ])(
     "n'affichent rien quand la session est refusée",
     async (Page) => {
       mocks.requireAuth.mockRejectedValue(new RedirectSignal("/login"));
 
       await expect(Page({ children: null })).rejects.toBeInstanceOf(RedirectSignal);
       expect(mocks.listAccountSummaries).not.toHaveBeenCalled();
+      expect(mocks.listPasskeys).not.toHaveBeenCalled();
+      expect(mocks.countOtherSessions).not.toHaveBeenCalled();
     },
   );
 
@@ -155,7 +188,31 @@ describe("pages protégées", () => {
     render(await DashboardPage());
 
     expect(screen.getByRole("alert")).toHaveTextContent("attend votre validation");
-    expect(mocks.passkeyCount).toHaveBeenCalledWith({ where: { userId: "u1" } });
+  });
+
+  test("ne montre plus ni la session ni les passkeys sur l'accueil", async () => {
+    render(await DashboardPage());
+
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByText("a@x.fr")).not.toBeInTheDocument();
+    expect(mocks.listPasskeys).not.toHaveBeenCalled();
+  });
+
+  test("regroupe dans les paramètres le compte, réservé au mobile, et ses seules passkeys", async () => {
+    mocks.listPasskeys.mockResolvedValue(
+      ["p1", "p2"].map((id) => ({ id, name: id, provider: null, createdAt: null, backedUp: false })),
+    );
+
+    render(await SettingsPage());
+
+    expect(mocks.listPasskeys).toHaveBeenCalledWith("u1");
+    expect(mocks.countOtherSessions).toHaveBeenCalledWith("u1");
+    expect(screen.getByRole("heading", { name: "Sessions" })).toBeInTheDocument();
+    expect(screen.getByText("Passkeys enregistrées : 2.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ajouter une passkey" })).toBeInTheDocument();
+    const account = screen.getByRole("heading", { name: "Compte" }).closest("[data-slot='card']");
+    expect(account).toHaveClass("md:hidden");
+    expect(account).toHaveTextContent("a@x.frUSER");
   });
 
   test.each([
@@ -253,6 +310,16 @@ describe("mise en page racine", () => {
       expect(tree.props.children.props.children.props.nonce).toBe(nonce ?? undefined);
     },
   );
+
+  test("joue l'animation d'ouverture avant le contenu", async () => {
+    const tree = (await RootLayout({ children: "contenu" })) as ReactElement<{
+      children: ReactElement<{ children: ReactElement<{ children: [ReactElement, ReactNode] }> }>;
+    }>;
+
+    const [splash, content] = tree.props.children.props.children.props.children;
+    expect(splash.type).toBe(SplashScreen);
+    expect(content).toBe("contenu");
+  });
 
   test("déclare la langue, la police et les couleurs du thème", async () => {
     const tree = await RootLayout({ children: "contenu" });

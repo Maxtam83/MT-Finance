@@ -25,6 +25,8 @@ export function SignOutButton({ showLabel = false }: { showLabel?: boolean }) {
     <Button
       variant="ghost"
       size={showLabel ? "lg" : "icon-lg"}
+      // Marges resserrées : dans le menu latéral, le bouton partage sa ligne avec deux icônes.
+      className={showLabel ? "gap-1.5 px-2" : undefined}
       aria-label={showLabel ? undefined : "Se déconnecter"}
       disabled={isPending}
       onClick={signOut}

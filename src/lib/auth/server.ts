@@ -6,6 +6,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { ACCESS_ERROR, ACCESS_ERROR_MESSAGES } from "@/lib/auth/errors";
+import { passkeyNameGuard } from "@/lib/auth/passkey-name-guard";
 import { isEmailAllowed, roleForEmail } from "@/lib/auth/whitelist";
 import { getEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
@@ -59,6 +60,7 @@ export const authOptions = {
   // Limite de débit active en production. Les compteurs sont en base pour être
   // communs à toutes les instances du serveur, et non propres à chacune.
   rateLimit: { storage: "database" },
+  hooks: { before: passkeyNameGuard },
 
   databaseHooks: {
     // 1. Création de compte : refusée hors liste blanche, rôle attribué ici.

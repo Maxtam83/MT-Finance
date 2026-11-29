@@ -1,7 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { AccountIdentity } from "@/components/molecules/account-identity";
 import { Brand } from "@/components/molecules/brand";
+import { SettingsLink } from "@/components/molecules/settings-link";
 import { SidebarLink } from "@/components/molecules/sidebar-link";
 import { SignOutButton } from "@/components/molecules/sign-out-button";
 import { ThemeToggle } from "@/components/molecules/theme-toggle";
@@ -36,12 +38,18 @@ export function AppSidebar({ isAdmin, email, pendingRequestCount }: AppSidebarPr
         </nav>
 
         <div className="border-t border-glass-border pt-3">
-          <p className="truncate px-2 text-xs text-muted-foreground" title={email}>
-            {email}
-          </p>
+          <AccountIdentity
+            email={email}
+            role={isAdmin ? "ADMIN" : "USER"}
+            className="justify-between px-0.5 text-xs text-muted-foreground"
+          />
           <div className="mt-2 flex items-center justify-between">
             <SignOutButton showLabel />
-            <ThemeToggle />
+            {/* Les réglages restent près du compte, à part des rubriques de l'application. */}
+            <div className="flex items-center *:size-9">
+              <SettingsLink />
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </div>

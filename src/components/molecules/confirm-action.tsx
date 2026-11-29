@@ -46,6 +46,8 @@ export function ConfirmAction({
         type="button"
         variant={triggerVariant}
         size={triggerIcon ? "icon-lg" : "lg"}
+        // Un libellé long passe à la ligne au lieu de sortir de sa carte sur petit écran.
+        className={triggerIcon ? undefined : "h-auto min-h-11 max-w-full shrink py-2 whitespace-normal"}
         aria-label={triggerIcon ? triggerLabel : undefined}
         onClick={() => setIsConfirming(true)}
       >
