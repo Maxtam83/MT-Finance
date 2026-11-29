@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   listReceivedRequests: vi.fn(),
   countReceivedRequests: vi.fn(),
   listTags: vi.fn(),
+  listRules: vi.fn(),
+  listRuleAccounts: vi.fn(),
   listPasskeys: vi.fn(),
   countOtherSessions: vi.fn(),
   allowedEmails: vi.fn(),
@@ -77,6 +79,11 @@ vi.mock("@/actions/admin", () => ({ addAllowedEmail: vi.fn(), removeAllowedEmail
 vi.mock("@/actions/joint-accounts", () => ({}));
 vi.mock("@/actions/accounts", () => ({}));
 vi.mock("@/actions/tags", () => ({}));
+vi.mock("@/actions/rules", () => ({}));
+vi.mock("@/lib/rules/queries", () => ({
+  listRules: mocks.listRules,
+  listRuleAccounts: mocks.listRuleAccounts,
+}));
 vi.mock("@/lib/tags/queries", () => ({ listTags: mocks.listTags }));
 
 const session = { user: { id: "u1", email: "a@x.fr", name: null, role: "USER" as const } };
@@ -94,6 +101,8 @@ beforeEach(() => {
   mocks.listReceivedRequests.mockResolvedValue([]);
   mocks.countReceivedRequests.mockResolvedValue(0);
   mocks.listTags.mockResolvedValue([]);
+  mocks.listRules.mockResolvedValue([]);
+  mocks.listRuleAccounts.mockResolvedValue([]);
   mocks.listPasskeys.mockResolvedValue([]);
   mocks.countOtherSessions.mockResolvedValue(0);
   mocks.allowedEmails.mockResolvedValue([{ id: "w1", email: "b@x.fr" }]);
@@ -152,10 +161,22 @@ describe("onglets des règles et des tags", () => {
     },
   );
 
-  test("affiche l'onglet des règles sans lire les tags pour rien", async () => {
+  test("affiche l'onglet des règles avec les seules données de la personne", async () => {
     await open("regles");
 
     expect(screen.getByRole("link", { name: "Règles" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Nouvelle règle" })).toBeInTheDocument();
+    for (const read of [mocks.listRules, mocks.listTags, mocks.listRuleAccounts]) {
+      expect(read).toHaveBeenCalledWith("u1");
+    }
+  });
+
+  test("ne lit rien quand la session est refusée", async () => {
+    mocks.requireAuth.mockRejectedValue(new RedirectSignal("/login"));
+
+    await expect(open("regles")).rejects.toBeInstanceOf(RedirectSignal);
+    expect(mocks.listRules).not.toHaveBeenCalled();
+    expect(mocks.listTags).not.toHaveBeenCalled();
   });
 });
 

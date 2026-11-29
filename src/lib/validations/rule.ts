@@ -1,0 +1,47 @@
+import { z } from "zod";
+import {
+  RULE_LABEL_MAX_LENGTH,
+  RULE_PATTERN_MAX_LENGTH,
+  RULE_PATTERN_MIN_LENGTH,
+} from "@/lib/rules/constants";
+import { normalizeForMatch } from "@/lib/rules/matching";
+import { idSchema } from "@/lib/validations/id";
+import { singleLineText } from "@/lib/validations/text";
+
+/** Un champ de formulaire laissé vide signifie « aucune valeur ». */
+function emptyAsNull(value: unknown): unknown {
+  return typeof value === "string" && value.trim() === "" ? null : value;
+}
+
+const optionalIdSchema = z.preprocess(emptyAsNull, idSchema.nullable());
+
+export const ruleFormSchema = z
+  .object({
+    pattern: singleLineText(RULE_PATTERN_MAX_LENGTH, "Indiquez un mot-clé.").refine(
+      (pattern) => normalizeForMatch(pattern).length >= RULE_PATTERN_MIN_LENGTH,
+      `Le mot-clé doit compter au moins ${RULE_PATTERN_MIN_LENGTH} caractères.`,
+    ),
+    accountId: optionalIdSchema,
+    tagId: optionalIdSchema,
+    replacementLabel: z.preprocess(
+      emptyAsNull,
+      singleLineText(RULE_LABEL_MAX_LENGTH, "Indiquez un libellé.").nullable(),
+    ),
+  })
+  .refine(
+    ({ tagId, replacementLabel }) => tagId !== null || replacementLabel !== null,
+    "Choisissez un tag, un libellé de substitution, ou les deux.",
+  );
+
+export type RuleInput = z.infer<typeof ruleFormSchema>;
+
+export const ruleIdSchema = z.object({
+  ruleId: idSchema,
+});
+
+export const moveRuleSchema = z.object({
+  ruleId: idSchema,
+  direction: z.enum(["up", "down"], { error: "Sens de déplacement inconnu." }),
+});
+
+export type MoveDirection = z.infer<typeof moveRuleSchema>["direction"];
