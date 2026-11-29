@@ -71,10 +71,11 @@ export async function createJointRequest(
   return runGuarded(async (tx) => {
     const account = await tx.account.findFirst({
       where: { id: input.accountId, members: { some: { userId: requester.id, role: "OWNER" } } },
-      select: { _count: { select: { members: true } } },
+      select: { isActive: true, _count: { select: { members: true } } },
     });
     // Même message pour un compte inexistant ou appartenant à quelqu'un d'autre.
     if (!account) throw new Refusal("Compte introuvable.");
+    if (!account.isActive) throw new Refusal("Réactivez ce compte avant de le partager.");
     if (account._count.members >= MAX_JOINT_ACCOUNT_MEMBERS) {
       throw new Refusal("Ce compte est déjà un compte joint.");
     }

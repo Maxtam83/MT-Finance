@@ -48,6 +48,13 @@ vi.mock("@/actions/joint-accounts", () => ({
   leaveSharedAccount: vi.fn(),
   stopAccountSharing: vi.fn(),
 }));
+vi.mock("@/actions/accounts", () => ({
+  createAccount: vi.fn(),
+  updateAccount: vi.fn(),
+  archiveAccount: vi.fn(),
+  restoreAccount: vi.fn(),
+  deleteAccount: vi.fn(),
+}));
 vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
 vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn(), renamePasskey: vi.fn() }));
 // La lecture en base n'est pas nécessaire : seuls les types sont utilisés ici.
@@ -57,10 +64,16 @@ const account: AccountSummary = {
   id: "c1",
   name: "Compte courant commun",
   type: "CHECKING",
+  scope: "PERSONAL",
+  isActive: true,
+  initialBalance: 123456,
+  initialBalanceDate: new Date("2026-01-01T00:00:00Z"),
   isOwner: true,
   joint: null,
   pendingRequest: null,
 };
+
+const TODAY = "2026-11-29";
 
 const request: ReceivedRequest = {
   id: "r1",
@@ -148,13 +161,13 @@ describe("demande de compte joint", () => {
 
 describe("cartes de compte", () => {
   test("propose le partage au propriétaire d'un compte personnel", () => {
-    render(<AccountCard account={account} />);
+    render(<AccountCard account={account} today={TODAY} />);
 
     expect(screen.getByText("Transformer en compte joint")).toBeInTheDocument();
   });
 
   test("ne propose rien à qui n'est pas propriétaire", () => {
-    render(<AccountCard account={{ ...account, isOwner: false }} />);
+    render(<AccountCard account={{ ...account, isOwner: false }} today={TODAY} />);
 
     expect(screen.queryByText("Transformer en compte joint")).not.toBeInTheDocument();
   });
@@ -162,6 +175,7 @@ describe("cartes de compte", () => {
   test("montre une demande en attente et permet de l'annuler", () => {
     render(
       <AccountCard
+        today={TODAY}
         account={{
           ...account,
           pendingRequest: { id: "r1", inviteeEmail: "b@x.fr", expiresAt: request.expiresAt },
@@ -180,6 +194,7 @@ describe("cartes de compte", () => {
   ])("permet à chacun de mettre fin au partage (propriétaire : %s)", (isOwner, label) => {
     render(
       <AccountCard
+        today={TODAY}
         account={{ ...account, isOwner, joint: { sharedWith: "b@x.fr", tagOwner: "Vous" } }}
       />,
     );
@@ -188,17 +203,22 @@ describe("cartes de compte", () => {
   });
 
   test("décrit un compte joint", () => {
-    render(<AccountCard account={{ ...account, joint: { sharedWith: "b@x.fr", tagOwner: "Vous" } }} />);
+    render(
+      <AccountCard
+        today={TODAY}
+        account={{ ...account, joint: { sharedWith: "b@x.fr", tagOwner: "Vous" } }}
+      />,
+    );
 
-    expect(screen.getByText("Compte joint")).toBeInTheDocument();
+    expect(screen.getByText("Compte joint · Propriétaire")).toBeInTheDocument();
     expect(screen.getByText("b@x.fr")).toBeInTheDocument();
   });
 
   test("liste les comptes ou explique leur absence", () => {
-    const { rerender } = render(<AccountsSection accounts={[]} />);
+    const { rerender } = render(<AccountsSection accounts={[]} today={TODAY} />);
     expect(screen.getByText(/Aucun compte pour le moment/)).toBeInTheDocument();
 
-    rerender(<AccountsSection accounts={[account]} />);
+    rerender(<AccountsSection accounts={[account]} today={TODAY} />);
     expect(screen.getByText("Compte courant commun")).toBeInTheDocument();
   });
 });

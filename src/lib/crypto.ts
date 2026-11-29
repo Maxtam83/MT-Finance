@@ -45,6 +45,15 @@ export function decrypt(encryptedText: string): string {
   ]).toString("utf8");
 }
 
+/** Déchiffre sans lever d'erreur ; `null` si la donnée est illisible. */
+export function tryDecrypt(encryptedText: string): string | null {
+  try {
+    return decrypt(encryptedText);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Empreinte déterministe d'une opération importée, pour ne pas l'importer deux
  * fois sans conserver l'identifiant bancaire en clair.

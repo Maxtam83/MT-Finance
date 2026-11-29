@@ -1,18 +1,19 @@
 import { Users, Wallet } from "lucide-react";
-import { Badge } from "@/components/atoms/badge";
 import { Card, CardContent } from "@/components/atoms/card";
-import { CancelRequestButton } from "@/components/molecules/cancel-request-button";
+import { AccountBadges } from "@/components/molecules/account-badges";
+import { AccountIdField } from "@/components/molecules/account-id-field";
 import { CardHeading } from "@/components/molecules/card-heading";
-import { EndSharingButton } from "@/components/molecules/end-sharing-button";
 import { InfoList } from "@/components/molecules/info-list";
-import { ShareAccountForm } from "@/components/organisms/share-account-form";
+import { AccountActions } from "@/components/organisms/account-actions";
+import { AccountSharing } from "@/components/organisms/account-sharing";
 import { getAccountTypeLabel } from "@/lib/accounts/labels";
 import { formatDate } from "@/lib/format";
 import type { AccountSummary } from "@/lib/joint-accounts/queries";
+import { formatCents } from "@/lib/money";
 
-/** Un compte et son état de partage. */
-export function AccountCard({ account }: { account: AccountSummary }) {
-  const { id, name, type, isOwner, joint, pendingRequest } = account;
+/** Un compte : ses réglages, son identifiant, son partage et sa gestion. */
+export function AccountCard({ account, today }: { account: AccountSummary; today: string }) {
+  const { id, name, type, scope, isActive, isOwner, joint } = account;
 
   return (
     <Card>
@@ -22,36 +23,27 @@ export function AccountCard({ account }: { account: AccountSummary }) {
         description={getAccountTypeLabel(type)}
       />
       <CardContent className="flex flex-col items-start gap-4">
-        {joint ? (
-          <>
-            <Badge>Compte joint</Badge>
-            <InfoList
-              items={[
-                { term: "Partagé avec", value: joint.sharedWith },
-                { term: "Référent des tags", value: joint.tagOwner },
-              ]}
-            />
-            <EndSharingButton accountId={id} isOwner={isOwner} sharedWith={joint.sharedWith} />
-          </>
-        ) : pendingRequest ? (
-          <>
-            <Badge variant="outline">En attente de validation</Badge>
-            <p className="text-muted-foreground">
-              Demande envoyée à {pendingRequest.inviteeEmail}. Le compte ne sera partagé qu&apos;après
-              sa validation. Elle expire le {formatDate(pendingRequest.expiresAt)}.
-            </p>
-            <CancelRequestButton requestId={pendingRequest.id} />
-          </>
-        ) : isOwner ? (
-          <details className="w-full">
-            <summary className="cursor-pointer font-medium text-brand">
-              Transformer en compte joint
-            </summary>
-            <div className="mt-4">
-              <ShareAccountForm accountId={id} />
-            </div>
-          </details>
-        ) : null}
+        <AccountBadges
+          scope={scope}
+          isActive={isActive}
+          isShared={joint !== null}
+          isOwner={isOwner}
+        />
+        <InfoList
+          items={[
+            { term: "Solde initial", value: formatCents(account.initialBalance) },
+            { term: "Date de départ", value: formatDate(account.initialBalanceDate) },
+          ]}
+        />
+        <AccountIdField accountId={id} accountName={name} />
+        <AccountSharing account={account} />
+        {isOwner ? (
+          <AccountActions account={account} today={today} />
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Seul le propriétaire peut modifier ou archiver ce compte.
+          </p>
+        )}
       </CardContent>
     </Card>
   );

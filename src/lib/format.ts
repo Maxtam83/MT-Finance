@@ -15,6 +15,19 @@ export function formatDateTime(date: Date): string {
   return DATE_TIME_FORMAT.format(date);
 }
 
+// « en-CA » écrit les dates au format AAAA-MM-JJ.
+const ISO_DAY_IN_PARIS = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Europe/Paris",
+});
+
+/** Jour courant à Paris au format AAAA-MM-JJ, attendu par les champs de date. */
+export function todayIsoDay(now: Date = new Date()): string {
+  return ISO_DAY_IN_PARIS.format(now);
+}
+
 /** Date longue en français, par exemple « 27 novembre 2026 ». */
 export function formatDate(date: Date): string {
   return DATE_FORMAT.format(date);

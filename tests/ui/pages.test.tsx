@@ -74,6 +74,7 @@ vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
 vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn(), renamePasskey: vi.fn() }));
 vi.mock("@/actions/admin", () => ({ addAllowedEmail: vi.fn(), removeAllowedEmail: vi.fn() }));
 vi.mock("@/actions/joint-accounts", () => ({}));
+vi.mock("@/actions/accounts", () => ({}));
 
 const session = { user: { id: "u1", email: "a@x.fr", name: null, role: "USER" as const } };
 

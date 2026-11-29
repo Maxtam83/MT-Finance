@@ -3,6 +3,7 @@ import { AccountsSection } from "@/components/organisms/accounts-section";
 import { ReceivedRequestsSection } from "@/components/organisms/received-requests-section";
 import { PageTemplate } from "@/components/templates/page-template";
 import { requireAuth } from "@/lib/auth/guards";
+import { todayIsoDay } from "@/lib/format";
 import { listAccountSummaries, listReceivedRequests } from "@/lib/joint-accounts/queries";
 
 export const metadata: Metadata = { title: "Comptes" };
@@ -18,7 +19,7 @@ export default async function AccountsPage() {
   return (
     <PageTemplate title="Comptes" description="Vos comptes et leur partage.">
       <ReceivedRequestsSection requests={requests} />
-      <AccountsSection accounts={accounts} />
+      <AccountsSection accounts={accounts} today={todayIsoDay()} />
     </PageTemplate>
   );
 }
