@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LayoutDashboard } from "lucide-react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -21,6 +21,8 @@ import { PageHeader } from "@/components/molecules/page-header";
 import { PendingRequestsNotice } from "@/components/molecules/pending-requests-notice";
 import { RadioOptionGroup } from "@/components/molecules/radio-option-group";
 import { RemoveEmailButton } from "@/components/molecules/remove-email-button";
+import { PasskeyRow } from "@/components/molecules/passkey-row";
+import { RemovePasskeyButton } from "@/components/molecules/remove-passkey-button";
 import { RequestDecision } from "@/components/molecules/request-decision";
 import { SectionTitle } from "@/components/molecules/section-title";
 import { SidebarLink } from "@/components/molecules/sidebar-link";
@@ -32,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   reloadTo: vi.fn(),
   signOut: vi.fn(),
   addPasskey: vi.fn(),
+  removePasskey: vi.fn(),
   setTheme: vi.fn(),
   theme: { current: "dark" },
   removeAllowedEmail: vi.fn(),
@@ -47,6 +50,7 @@ vi.mock("next-themes", () => ({
   useTheme: () => ({ resolvedTheme: mocks.theme.current, setTheme: mocks.setTheme }),
 }));
 vi.mock("@/lib/browser", () => ({ reloadTo: mocks.reloadTo }));
+vi.mock("@/actions/passkeys", () => ({ removePasskey: mocks.removePasskey }));
 vi.mock("@/lib/auth/client", () => ({
   authClient: { signOut: mocks.signOut, passkey: { addPasskey: mocks.addPasskey } },
 }));
@@ -286,6 +290,49 @@ describe("déconnexion", () => {
 
     expect(mocks.reloadTo).not.toHaveBeenCalled();
     expect(screen.getByRole("button")).toBeEnabled();
+  });
+});
+
+describe("ligne d'une passkey", () => {
+  test.each([
+    [" Téléphone ", true, "Téléphone", "Synchronisée entre appareils"],
+    [null, false, "Passkey", "Non synchronisée"],
+    ["", false, "Passkey", "Non synchronisée"],
+  ])("nomme et décrit la passkey « %s »", (name, backedUp, title, sync) => {
+    render(
+      <PasskeyRow id="p1" name={name} backedUp={backedUp} createdAt={new Date("2026-11-28T13:05:00Z")} />,
+    );
+
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByText(sync)).toBeInTheDocument();
+    expect(screen.getByText("Ajoutée le 28 novembre 2026 à 14:05")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: `Supprimer ${title} (ajoutée le 28 novembre 2026 à 14:05)`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  test("reste lisible sans date d'ajout", () => {
+    render(<PasskeyRow id="p1" name={null} backedUp={false} createdAt={null} />);
+
+    expect(screen.getByText("Date d'ajout inconnue")).toBeInTheDocument();
+  });
+
+  test("ne supprime qu'après confirmation, en prévenant des sessions ouvertes", async () => {
+    mocks.removePasskey.mockResolvedValue({ status: "success", message: "Passkey supprimée." });
+    const user = userEvent.setup();
+    render(<RemovePasskeyButton id="p1" label="Passkey" />);
+
+    await user.click(screen.getByRole("button", { name: "Supprimer Passkey" }));
+    expect(screen.getByText(/les sessions déjà ouvertes restent actives/)).toBeInTheDocument();
+    expect(mocks.removePasskey).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Supprimer la passkey" }));
+
+    await waitFor(() => expect(mocks.removePasskey).toHaveBeenCalled());
+    const sent = mocks.removePasskey.mock.calls[0]?.[1] as FormData;
+    expect(sent.get("passkeyId")).toBe("p1");
   });
 });
 

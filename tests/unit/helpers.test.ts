@@ -4,7 +4,7 @@ import { initialActionState } from "@/actions/action-state";
 import { validationFailure } from "@/actions/validation-failure";
 import { getAccountTypeLabel } from "@/lib/accounts/labels";
 import { ACCESS_ERROR, getAuthErrorMessage } from "@/lib/auth/errors";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { describeNavItem, getNavBadgeCount, getNavItems, isActivePath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { addAllowedEmailSchema, removeAllowedEmailSchema } from "@/lib/validations/admin";
@@ -55,6 +55,10 @@ describe("libellés et formats", () => {
 
   test("formate une date en français, à l'heure de Paris", () => {
     expect(formatDate(new Date("2026-11-27T23:30:00Z"))).toBe("28 novembre 2026");
+  });
+
+  test("ajoute l'heure de Paris à la date", () => {
+    expect(formatDateTime(new Date("2026-07-01T08:05:00Z"))).toBe("1 juillet 2026 à 10:05");
   });
 
   test("fusionne les classes en gardant la dernière", () => {

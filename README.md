@@ -237,7 +237,7 @@ Le thème **sombre** est celui du site et s'affiche par défaut. Le thème **cla
 
 ### Paramètres du compte
 
-La page `/parametres` regroupe les réglages du compte connecté (les passkeys pour l'instant). Elle s'ouvre par une **roue crantée** placée près du compte, et non par une rubrique du menu :
+La page `/parametres` regroupe les réglages du compte connecté (les passkeys pour l'instant : liste, ajout et suppression). Elle s'ouvre par une **roue crantée** placée près du compte, et non par une rubrique du menu :
 
 | Écran | Roue crantée | Email et rôle |
 |---|---|---|
@@ -287,6 +287,16 @@ L'animation :
 - L'administrateur gère uniquement la liste blanche : il n'a aucun pouvoir sur les comptes ni sur leur partage.
 - Les jetons OAuth sont chiffrés en base avec une clé liée à `BETTER_AUTH_SECRET`.
 - En-têtes HTTP : `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy` (`next.config.ts`), complétés par une [politique de sécurité du contenu](#politique-de-sécurité-du-contenu).
+
+### Passkeys
+
+| Risque | Protection |
+|---|---|
+| Voir ou supprimer la passkey d'une autre personne | La liste et la suppression filtrent sur l'identité tirée de la session ; les routes de Better-Auth contrôlent aussi le propriétaire (testé) |
+| Exposer les données de la clé dans la page | Seuls le nom, la date d'ajout et l'état de synchronisation sont lus |
+| Suppression par erreur | Confirmation obligatoire. La connexion OAuth reste disponible |
+
+L'ajout exige une connexion récente. La suppression ne l'exige pas, pour révoquer sans délai la passkey d'un appareil perdu.
 
 ### Compte joint
 
@@ -340,7 +350,7 @@ En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 dem
 | Risque | Pourquoi il reste | Ce qui le limite ou le traiterait |
 |---|---|---|
 | La personne qui détient `ENCRYPTION_KEY` et l'accès à la base peut tout déchiffrer | Le serveur chiffre avec une clé unique ; y remédier demanderait de refondre le chiffrement | Limiter qui détient ces secrets ; des clés par utilisateur demanderaient une autre conception |
-| Une passkey ne peut être ni consultée ni supprimée dans l'application : celle d'un appareil perdu ou volé reste enregistrée | Seul l'ajout existe | Retirer l'adresse de la liste blanche bloque la personne. Sinon, supprimer la ligne dans la table `Passkey` et ses sessions dans la table `Session`. **À traiter :** liste et suppression des passkeys dans les Paramètres |
+| Supprimer une passkey ne ferme pas les sessions déjà ouvertes : un appareil perdu et resté connecté garde l'accès jusqu'à l'expiration de sa session, repoussée tant qu'il sert | La suppression retire un moyen de connexion, pas les connexions en cours | Supprimer les lignes de la personne dans la table `Session`, ou retirer son adresse de la liste blanche. **À traiter :** un bouton « Déconnecter les autres appareils » dans les Paramètres |
 | La personne invitée à un compte joint n'est pas notifiée par email | Choix actuel : aucun service d'envoi d'email | Pastille sur « Comptes » et alerte sur l'accueil ; prévenir la personne directement |
 | Sur un compte joint, une règle ou une saisie pourrait poser un tag privé de la personne non référente | Les règles et la saisie des tags n'existent pas encore | **Au lot « Règles & Tags » :** n'appliquer que les règles du référent et refuser tout tag qui ne lui appartient pas |
 | La limite de débit n'arrête pas un afflux massif de requêtes, qui consomme aussi le quota de la base | L'application ne peut agir qu'après avoir reçu la requête | En complément, au déploiement, une règle du pare-feu Vercel sur `/api/auth/*` |

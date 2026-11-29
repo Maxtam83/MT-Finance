@@ -131,6 +131,7 @@ https://<domaine>/api/auth/callback/google
 - [ ] Une demande de compte joint n'ouvre aucun accès avant la validation de la personne invitée (à vérifier quand la création de comptes existera).
 - [ ] La police et les thèmes sombre et clair s'affichent correctement.
 - [ ] Une passkey peut être ajoutée depuis les Paramètres (roue crantée) puis utilisée pour se connecter. **Ce parcours n'a pas encore été testé avec un véritable appareil.**
+- [ ] Dans les Paramètres, la passkey ajoutée apparaît dans la liste ; une fois supprimée, elle ne permet plus de se connecter.
 - [ ] L'application s'installe sur mobile et s'ouvre sans la barre du navigateur.
 - [ ] L'icône installée montre le logo en entier, et l'animation d'ouverture se joue puis disparaît. **Ni l'icône installée ni l'animation n'ont encore été essayées sur un téléphone.**
 - [ ] Sur iPhone (Safari), le « T » se trace en entier pendant l'animation, sans morceau manquant à la fin. **Safari n'a pas été testé.**

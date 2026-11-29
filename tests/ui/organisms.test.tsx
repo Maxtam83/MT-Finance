@@ -47,6 +47,7 @@ vi.mock("@/actions/joint-accounts", () => ({
   leaveSharedAccount: vi.fn(),
   stopAccountSharing: vi.fn(),
 }));
+vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn() }));
 // La lecture en base n'est pas nécessaire : seuls les types sont utilisés ici.
 vi.mock("@/lib/joint-accounts/queries", () => ({}));
 
@@ -329,13 +330,22 @@ describe("cartes des paramètres", () => {
     expect(screen.getByText("a@x.fr")).toBeInTheDocument();
   });
 
-  test.each([
-    [0, /Aucune passkey enregistrée/],
-    [2, "Passkeys enregistrées : 2."],
-  ])("compte %i passkey(s)", (count, expected) => {
-    render(<PasskeyCard passkeyCount={count} />);
+  test("invite à ajouter une première passkey, sans liste vide", () => {
+    render(<PasskeyCard passkeys={[]} />);
 
-    expect(screen.getByText(expected)).toBeInTheDocument();
+    expect(screen.getByText(/Aucune passkey enregistrée/)).toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ajouter une passkey" })).toBeInTheDocument();
+  });
+
+  test("liste chaque passkey avec son propre bouton de suppression", () => {
+    const passkeys = ["p1", "p2"].map((id) => ({ id, name: id, createdAt: null, backedUp: true }));
+
+    render(<PasskeyCard passkeys={passkeys} />);
+
+    expect(screen.getByText("Passkeys enregistrées : 2.")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Supprimer p[12] / })).toHaveLength(2);
   });
 });
 

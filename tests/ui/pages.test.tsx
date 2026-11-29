@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
   listAccountSummaries: vi.fn(),
   listReceivedRequests: vi.fn(),
   countReceivedRequests: vi.fn(),
-  passkeyCount: vi.fn(),
+  listPasskeys: vi.fn(),
   allowedEmails: vi.fn(),
   users: vi.fn(),
   nonce: { current: null as string | null },
@@ -63,11 +63,12 @@ vi.mock("@/lib/joint-accounts/queries", () => ({
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    passkey: { count: mocks.passkeyCount },
     allowedEmail: { findMany: mocks.allowedEmails },
     user: { findMany: mocks.users },
   },
 }));
+vi.mock("@/lib/auth/passkeys", () => ({ listPasskeys: mocks.listPasskeys }));
+vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn() }));
 vi.mock("@/actions/admin", () => ({ addAllowedEmail: vi.fn(), removeAllowedEmail: vi.fn() }));
 vi.mock("@/actions/joint-accounts", () => ({}));
 
@@ -85,7 +86,7 @@ beforeEach(() => {
   mocks.listAccountSummaries.mockResolvedValue([]);
   mocks.listReceivedRequests.mockResolvedValue([]);
   mocks.countReceivedRequests.mockResolvedValue(0);
-  mocks.passkeyCount.mockResolvedValue(0);
+  mocks.listPasskeys.mockResolvedValue([]);
   mocks.allowedEmails.mockResolvedValue([{ id: "w1", email: "b@x.fr" }]);
   mocks.users.mockResolvedValue([{ email: "admin@mt-finance.test" }]);
 });
@@ -154,7 +155,7 @@ describe("pages protégées", () => {
 
       await expect(Page({ children: null })).rejects.toBeInstanceOf(RedirectSignal);
       expect(mocks.listAccountSummaries).not.toHaveBeenCalled();
-      expect(mocks.passkeyCount).not.toHaveBeenCalled();
+      expect(mocks.listPasskeys).not.toHaveBeenCalled();
     },
   );
 
@@ -189,15 +190,17 @@ describe("pages protégées", () => {
 
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
     expect(screen.queryByText("a@x.fr")).not.toBeInTheDocument();
-    expect(mocks.passkeyCount).not.toHaveBeenCalled();
+    expect(mocks.listPasskeys).not.toHaveBeenCalled();
   });
 
   test("regroupe dans les paramètres le compte, réservé au mobile, et ses seules passkeys", async () => {
-    mocks.passkeyCount.mockResolvedValue(2);
+    mocks.listPasskeys.mockResolvedValue(
+      ["p1", "p2"].map((id) => ({ id, name: id, createdAt: null, backedUp: false })),
+    );
 
     render(await SettingsPage());
 
-    expect(mocks.passkeyCount).toHaveBeenCalledWith({ where: { userId: "u1" } });
+    expect(mocks.listPasskeys).toHaveBeenCalledWith("u1");
     expect(screen.getByText("Passkeys enregistrées : 2.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ajouter une passkey" })).toBeInTheDocument();
     const account = screen.getByRole("heading", { name: "Compte" }).closest("[data-slot='card']");
