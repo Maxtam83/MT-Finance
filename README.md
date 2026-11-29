@@ -237,7 +237,7 @@ Le thème **sombre** est celui du site et s'affiche par défaut. Le thème **cla
 
 ### Paramètres du compte
 
-La page `/parametres` regroupe les réglages du compte connecté (les passkeys pour l'instant : liste, ajout et suppression). Elle s'ouvre par une **roue crantée** placée près du compte, et non par une rubrique du menu :
+La page `/parametres` regroupe les réglages du compte connecté : les passkeys (liste, ajout, suppression) et les sessions (déconnexion des autres appareils). Elle s'ouvre par une **roue crantée** placée près du compte, et non par une rubrique du menu :
 
 | Écran | Roue crantée | Email et rôle |
 |---|---|---|
@@ -298,6 +298,20 @@ L'animation :
 
 L'ajout exige une connexion récente. La suppression ne l'exige pas, pour révoquer sans délai la passkey d'un appareil perdu.
 
+### Appareil perdu ou volé
+
+1. Supprimez sa **passkey** dans les Paramètres.
+2. S'il peut avoir gardé un compte **GitHub ou Google** ouvert, fermez cette session chez le fournisseur et sécurisez le compte.
+3. Dans les Paramètres, utilisez **Déconnecter les autres appareils**.
+
+L'ordre compte : un appareil déconnecté en premier pourrait se reconnecter avec ce qui n'a pas encore été révoqué.
+
+| Risque | Protection |
+|---|---|
+| Fermer les sessions d'une autre personne | L'action ne reçoit aucun identifiant : la session en cours désigne la personne (testé) |
+| Une session fermée reste utilisable | Les sessions sont relues en base à chaque requête protégée, sans cache par cookie |
+| Une session volée sert à déconnecter les autres appareils | Aucune connexion récente n'est exigée, pour réagir sans délai. La personne peut se reconnecter, puis fermer à son tour la session volée |
+
 ### Compte joint
 
 Un compte ne devient joint qu'avec **la validation des deux personnes**, chacune depuis sa propre session :
@@ -350,7 +364,6 @@ En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 dem
 | Risque | Pourquoi il reste | Ce qui le limite ou le traiterait |
 |---|---|---|
 | La personne qui détient `ENCRYPTION_KEY` et l'accès à la base peut tout déchiffrer | Le serveur chiffre avec une clé unique ; y remédier demanderait de refondre le chiffrement | Limiter qui détient ces secrets ; des clés par utilisateur demanderaient une autre conception |
-| Supprimer une passkey ne ferme pas les sessions déjà ouvertes : un appareil perdu et resté connecté garde l'accès jusqu'à l'expiration de sa session, repoussée tant qu'il sert | La suppression retire un moyen de connexion, pas les connexions en cours | Supprimer les lignes de la personne dans la table `Session`, ou retirer son adresse de la liste blanche. **À traiter :** un bouton « Déconnecter les autres appareils » dans les Paramètres |
 | La personne invitée à un compte joint n'est pas notifiée par email | Choix actuel : aucun service d'envoi d'email | Pastille sur « Comptes » et alerte sur l'accueil ; prévenir la personne directement |
 | Sur un compte joint, une règle ou une saisie pourrait poser un tag privé de la personne non référente | Les règles et la saisie des tags n'existent pas encore | **Au lot « Règles & Tags » :** n'appliquer que les règles du référent et refuser tout tag qui ne lui appartient pas |
 | La limite de débit n'arrête pas un afflux massif de requêtes, qui consomme aussi le quota de la base | L'application ne peut agir qu'après avoir reçu la requête | En complément, au déploiement, une règle du pare-feu Vercel sur `/api/auth/*` |

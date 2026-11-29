@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   listReceivedRequests: vi.fn(),
   countReceivedRequests: vi.fn(),
   listPasskeys: vi.fn(),
+  countOtherSessions: vi.fn(),
   allowedEmails: vi.fn(),
   users: vi.fn(),
   nonce: { current: null as string | null },
@@ -68,6 +69,8 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("@/lib/auth/passkeys", () => ({ listPasskeys: mocks.listPasskeys }));
+vi.mock("@/lib/auth/sessions", () => ({ countOtherSessions: mocks.countOtherSessions }));
+vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
 vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn() }));
 vi.mock("@/actions/admin", () => ({ addAllowedEmail: vi.fn(), removeAllowedEmail: vi.fn() }));
 vi.mock("@/actions/joint-accounts", () => ({}));
@@ -87,6 +90,7 @@ beforeEach(() => {
   mocks.listReceivedRequests.mockResolvedValue([]);
   mocks.countReceivedRequests.mockResolvedValue(0);
   mocks.listPasskeys.mockResolvedValue([]);
+  mocks.countOtherSessions.mockResolvedValue(0);
   mocks.allowedEmails.mockResolvedValue([{ id: "w1", email: "b@x.fr" }]);
   mocks.users.mockResolvedValue([{ email: "admin@mt-finance.test" }]);
 });
@@ -156,6 +160,7 @@ describe("pages protégées", () => {
       await expect(Page({ children: null })).rejects.toBeInstanceOf(RedirectSignal);
       expect(mocks.listAccountSummaries).not.toHaveBeenCalled();
       expect(mocks.listPasskeys).not.toHaveBeenCalled();
+      expect(mocks.countOtherSessions).not.toHaveBeenCalled();
     },
   );
 
@@ -201,6 +206,8 @@ describe("pages protégées", () => {
     render(await SettingsPage());
 
     expect(mocks.listPasskeys).toHaveBeenCalledWith("u1");
+    expect(mocks.countOtherSessions).toHaveBeenCalledWith("u1");
+    expect(screen.getByRole("heading", { name: "Sessions" })).toBeInTheDocument();
     expect(screen.getByText("Passkeys enregistrées : 2.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ajouter une passkey" })).toBeInTheDocument();
     const account = screen.getByRole("heading", { name: "Compte" }).closest("[data-slot='card']");

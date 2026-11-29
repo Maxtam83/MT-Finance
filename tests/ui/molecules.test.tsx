@@ -21,6 +21,7 @@ import { PageHeader } from "@/components/molecules/page-header";
 import { PendingRequestsNotice } from "@/components/molecules/pending-requests-notice";
 import { RadioOptionGroup } from "@/components/molecules/radio-option-group";
 import { RemoveEmailButton } from "@/components/molecules/remove-email-button";
+import { DisconnectSessionsButton } from "@/components/molecules/disconnect-sessions-button";
 import { PasskeyRow } from "@/components/molecules/passkey-row";
 import { RemovePasskeyButton } from "@/components/molecules/remove-passkey-button";
 import { RequestDecision } from "@/components/molecules/request-decision";
@@ -35,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   addPasskey: vi.fn(),
   removePasskey: vi.fn(),
+  disconnectOtherSessions: vi.fn(),
   setTheme: vi.fn(),
   theme: { current: "dark" },
   removeAllowedEmail: vi.fn(),
@@ -50,6 +52,7 @@ vi.mock("next-themes", () => ({
   useTheme: () => ({ resolvedTheme: mocks.theme.current, setTheme: mocks.setTheme }),
 }));
 vi.mock("@/lib/browser", () => ({ reloadTo: mocks.reloadTo }));
+vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: mocks.disconnectOtherSessions }));
 vi.mock("@/actions/passkeys", () => ({ removePasskey: mocks.removePasskey }));
 vi.mock("@/lib/auth/client", () => ({
   authClient: { signOut: mocks.signOut, passkey: { addPasskey: mocks.addPasskey } },
@@ -333,6 +336,22 @@ describe("ligne d'une passkey", () => {
     await waitFor(() => expect(mocks.removePasskey).toHaveBeenCalled());
     const sent = mocks.removePasskey.mock.calls[0]?.[1] as FormData;
     expect(sent.get("passkeyId")).toBe("p1");
+  });
+});
+
+describe("déconnexion des autres appareils", () => {
+  test("n'agit qu'après confirmation, en rappelant les moyens de revenir", async () => {
+    mocks.disconnectOtherSessions.mockResolvedValue({ status: "success", message: "Fait." });
+    const user = userEvent.setup();
+    render(<DisconnectSessionsButton />);
+
+    await user.click(screen.getByRole("button", { name: "Déconnecter les autres appareils" }));
+    expect(screen.getByText(/supprimez d'abord sa passkey/)).toBeInTheDocument();
+    expect(mocks.disconnectOtherSessions).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Confirmer la déconnexion" }));
+
+    await waitFor(() => expect(mocks.disconnectOtherSessions).toHaveBeenCalled());
   });
 });
 

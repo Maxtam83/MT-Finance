@@ -12,6 +12,7 @@ import { LoginCard } from "@/components/organisms/login-card";
 import { MobileHeader } from "@/components/organisms/mobile-header";
 import { PasskeyCard } from "@/components/organisms/passkey-card";
 import { ReceivedRequestsSection } from "@/components/organisms/received-requests-section";
+import { SessionsCard } from "@/components/organisms/sessions-card";
 import { ShareAccountForm } from "@/components/organisms/share-account-form";
 import { SignInPanel } from "@/components/organisms/sign-in-panel";
 import { SplashScreen } from "@/components/organisms/splash-screen";
@@ -47,6 +48,7 @@ vi.mock("@/actions/joint-accounts", () => ({
   leaveSharedAccount: vi.fn(),
   stopAccountSharing: vi.fn(),
 }));
+vi.mock("@/actions/sessions", () => ({ disconnectOtherSessions: vi.fn() }));
 vi.mock("@/actions/passkeys", () => ({ removePasskey: vi.fn() }));
 // La lecture en base n'est pas nécessaire : seuls les types sont utilisés ici.
 vi.mock("@/lib/joint-accounts/queries", () => ({}));
@@ -346,6 +348,24 @@ describe("cartes des paramètres", () => {
     expect(screen.getByText("Passkeys enregistrées : 2.")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: /^Supprimer p[12] / })).toHaveLength(2);
+  });
+});
+
+describe("carte des sessions", () => {
+  test("ne propose rien quand seule la session en cours est ouverte", () => {
+    render(<SessionsCard otherSessionCount={0} />);
+
+    expect(screen.getByText(/Aucune autre session ouverte/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  test("annonce les autres sessions et propose de les fermer", () => {
+    render(<SessionsCard otherSessionCount={2} />);
+
+    expect(screen.getByText(/Autres sessions ouvertes : 2\./)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Déconnecter les autres appareils" }),
+    ).toBeInTheDocument();
   });
 });
 
