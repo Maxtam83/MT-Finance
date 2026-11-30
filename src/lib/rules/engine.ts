@@ -2,7 +2,14 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { encrypt, tryDecrypt } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
-import { normalizeForMatch, resolveOutcome, ruleMatches } from "@/lib/rules/matching";
+import {
+  DERIVED_TYPE,
+  hasDerivedType,
+  importedType,
+  normalizeForMatch,
+  resolveOutcome,
+  ruleMatches,
+} from "@/lib/rules/matching";
 import type { MatchRule, Outcome, OutcomeRule } from "@/lib/rules/matching";
 import { RULE_ORDER, ruleAccountsFilter } from "@/lib/rules/scope";
 
@@ -11,8 +18,9 @@ import { RULE_ORDER, ruleAccountsFilter } from "@/lib/rules/scope";
  * ne peut pas les chercher, la comparaison se fait ici après déchiffrement.
  *
  * Tant qu'une transaction n'est pas marquée `isManualEdit`, son tag et son
- * libellé de substitution sont le résultat des règles. Les écritures futures
- * (saisie, import) doivent préserver cette convention.
+ * libellé de substitution sont le résultat des règles. Il en va de même du type
+ * d'une opération de relevé (`DERIVED_TYPE`). Toute écriture (saisie, import)
+ * doit préserver cette convention.
  */
 
 /** Transactions lues à la fois, pour borner la mémoire. */
@@ -32,6 +40,10 @@ interface StoredTransaction {
   rawLabel: string;
   customLabel: string | null;
   tagId: string | null;
+  amount: number;
+  type: string;
+  status: string;
+  isTypeLocked: boolean;
 }
 
 interface Write {
@@ -44,7 +56,13 @@ async function loadOutcomeRules(userId: string): Promise<OutcomeRule[]> {
   const rules = await prisma.rule.findMany({
     where: { userId },
     orderBy: RULE_ORDER,
-    select: { pattern: true, replacementLabel: true, accountId: true, tagId: true },
+    select: {
+      pattern: true,
+      replacementLabel: true,
+      accountId: true,
+      tagId: true,
+      isTransfer: true,
+    },
   });
 
   return rules.flatMap((rule) => {
@@ -58,19 +76,32 @@ async function loadOutcomeRules(userId: string): Promise<OutcomeRule[]> {
         tagId: rule.tagId,
         replacementLabel:
           rule.replacementLabel === null ? null : tryDecrypt(rule.replacementLabel),
+        isTransfer: rule.isTransfer,
       },
     ];
   });
 }
 
-/** Tag et libellé que les règles d'une personne donnent à une opération. */
+/**
+ * Règles d'une personne chargées une seule fois, pour catégoriser de nombreuses
+ * opérations d'un compte, par exemple pendant un import.
+ */
+export async function loadRuleMatcher(
+  userId: string,
+  accountId: string,
+): Promise<(rawLabel: string) => Outcome> {
+  const rules = await loadOutcomeRules(userId);
+  return (rawLabel) =>
+    resolveOutcome(rules, { accountId, haystack: normalizeForMatch(rawLabel) });
+}
+
+/** Ce que les règles d'une personne donnent à une opération. */
 export async function findRuleOutcome(
   userId: string,
   accountId: string,
   rawLabel: string,
 ): Promise<Outcome> {
-  const rules = await loadOutcomeRules(userId);
-  return resolveOutcome(rules, { accountId, haystack: normalizeForMatch(rawLabel) });
+  return (await loadRuleMatcher(userId, accountId))(rawLabel);
 }
 
 /**
@@ -92,21 +123,28 @@ function planWrites(
     const target = { accountId: transaction.accountId, haystack: normalizeForMatch(rawLabel) };
     if (!triggers.some((trigger) => ruleMatches(trigger, target))) continue;
 
-    const { tagId, label } = resolveOutcome(rules, target);
+    const { tagId, label, isTransfer } = resolveOutcome(rules, target);
     // `undefined` : le libellé enregistré est illisible et doit être réécrit.
     const currentLabel =
       transaction.customLabel === null ? null : (tryDecrypt(transaction.customLabel) ?? undefined);
     const isLabelChanged = currentLabel !== label;
-    if (!isLabelChanged && transaction.tagId === tagId) continue;
+    const type = hasDerivedType(transaction)
+      ? importedType(transaction.amount, isTransfer)
+      : transaction.type;
+    const typeData = type === transaction.type ? {} : { type };
+    if (!isLabelChanged && transaction.tagId === tagId && type === transaction.type) continue;
 
     if (isLabelChanged && label !== null) {
-      single.push({ ids: [transaction.id], data: { tagId, customLabel: encrypt(label) } });
+      single.push({
+        ids: [transaction.id],
+        data: { tagId, customLabel: encrypt(label), ...typeData },
+      });
       continue;
     }
-    const key = JSON.stringify([tagId, isLabelChanged]);
+    const key = JSON.stringify([tagId, isLabelChanged, typeData]);
     const group = grouped.get(key) ?? {
       ids: [],
-      data: isLabelChanged ? { tagId, customLabel: null } : { tagId },
+      data: { tagId, ...(isLabelChanged ? { customLabel: null } : {}), ...typeData },
     };
     group.ids.push(transaction.id);
     grouped.set(key, group);
@@ -123,7 +161,11 @@ async function runWrites(
   for (let start = 0; start < writes.length; start += WRITE_BATCH_SIZE) {
     const results = await prisma.$transaction(
       writes.slice(start, start + WRITE_BATCH_SIZE).map(({ ids, data }) =>
-        prisma.transaction.updateMany({ where: { ...guard, id: { in: ids } }, data }),
+        prisma.transaction.updateMany({
+          // Un type choisi à la main pendant le calcul n'est pas écrasé.
+          where: { ...guard, ...("type" in data ? DERIVED_TYPE : {}), id: { in: ids } },
+          data,
+        }),
       ),
     );
     count += results.reduce((total, result) => total + result.count, 0);
@@ -160,7 +202,17 @@ export async function reapplyRules(userId: string, scopes: readonly RuleScope[])
       where: { ...guard, ...accountClause, id: { gt: lastId } },
       orderBy: { id: "asc" },
       take: READ_BATCH_SIZE,
-      select: { id: true, accountId: true, rawLabel: true, customLabel: true, tagId: true },
+      select: {
+        id: true,
+        accountId: true,
+        rawLabel: true,
+        customLabel: true,
+        tagId: true,
+        amount: true,
+        type: true,
+        status: true,
+        isTypeLocked: true,
+      },
     });
     updated += await runWrites(planWrites(batch, triggers, rules), guard);
     if (batch.length < READ_BATCH_SIZE) return updated;

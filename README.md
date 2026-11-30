@@ -4,7 +4,11 @@ Application web de gestion de finances personnelles et de patrimoine : interface
 
 **Lot 1 (socle) :** base de données, chiffrement AES-256-GCM, authentification sur liste blanche, administration des accès, compte joint à double validation et dissoluble par chacun, protections de sécurité et manifeste PWA.
 
-**Lot 2 (référentiel) :** [comptes, tags et moteur de règles](#comptes-tags-et-règles). Les transactions arriveront avec l'import : jusque-là, aucune règle n'a d'opération passée à mettre à jour. Les sections Import et Investissements sont des pages d'attente.
+**Lot 2 (référentiel) :** [comptes, tags et moteur de règles](#comptes-tags-et-règles).
+
+**Lot 3 (opérations) :** [saisie manuelle et historique](#saisie-et-historique) de chaque compte.
+
+**Lot 4 (import) :** [import de relevés CSV et OFX](#import-de-relevés), lus dans le navigateur, avec récapitulatif, rapprochement des saisies et résolution des conflits. La section Investissements reste une page d'attente.
 
 - Mise en production : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)
 - Sécurité et risques connus : [Sécurité](#sécurité)
@@ -163,10 +167,12 @@ Elles sont validées au démarrage : l'application refuse de démarrer si une va
 | Dossier | Contenu |
 |---|---|
 | `tests/unit/` | Logique pure, chiffrement, validation, configuration |
-| `tests/integration/` | Authentification, contrôles d'accès, Server Actions, comptes, tags, moteur de règles, compte joint, migrations, sur des bases SQLite jetables |
+| `tests/integration/` | Authentification, contrôles d'accès, Server Actions, comptes, tags, moteur de règles, import, compte joint, migrations, sur des bases SQLite jetables |
 | `tests/ui/` | Composants, gabarits et pages (Testing Library, jsdom) |
 
 Les réponses de GitHub sont simulées : aucun test n'appelle un service externe et aucun identifiant réel n'est nécessaire. Le rapport détaillé est écrit dans `coverage/`.
+
+**Relevés de test :** le dépôt est public. Les tests n'utilisent que des relevés **inventés**, qui reprennent la forme des exports. N'y copiez jamais une ligne d'un vrai relevé.
 
 ## Base de données
 
@@ -205,8 +211,8 @@ src/
   components/           atoms/, molecules/, organisms/, templates/
   hooks/                hooks React
   providers/            fournisseurs de contexte (thème, messages de confirmation)
-  lib/                  env, crypto, prisma, money, accounts/, tags/, rules/, auth/, joint-accounts/,
-                        passkeys/, security/, validations/
+  lib/                  env, crypto, prisma, money, accounts/, tags/, rules/, transactions/, import/,
+                        auth/, joint-accounts/, passkeys/, security/, validations/
   proxy.ts              politique de sécurité du contenu des pages
   instrumentation.ts    validation de l'environnement au démarrage
 tests/                  unit/, integration/, ui/, helpers/
@@ -256,10 +262,11 @@ Supprimer un tag retire seulement l'étiquette : les transactions et les règles
 
 ### Moteur de règles (`/regles-tags`, onglet Règles)
 
-Une règle cherche un **mot-clé** (2 à 100 caractères) dans le libellé bancaire, sur tous les comptes ou sur un seul, puis pose un **tag**, un **libellé de substitution**, ou les deux.
+Une règle cherche un **mot-clé** (2 à 100 caractères) dans le libellé bancaire, sur tous les comptes ou sur un seul, puis pose un **tag**, un **libellé de substitution**, marque un **virement interne**, ou combine ces actions.
 
 - **Recherche :** texte littéral (jamais une expression régulière), sans tenir compte des majuscules, des accents ni des espaces répétées : `peage` reconnaît `PÉAGE`.
 - **Priorité :** la règle la plus haute est la plus prioritaire ; une nouvelle règle se place en bas. Chaque action vient de la première règle qui la définit : une règle peut renommer pendant qu'une autre pose le tag.
+- **Virement interne :** il suffit qu'une règle reconnue le demande, quel que soit son rang. Un IBAN ou un numéro de compte fait un mot-clé précis. L'application ne devine pas les virements en associant des montants opposés : sur de vrais relevés, la plupart de ces paires étaient fausses.
 - **Corrections manuelles :** une transaction marquée `isManualEdit` n'est jamais modifiée.
 
 Chaque changement s'applique aussitôt au passé, comptes archivés compris, et annonce le nombre de transactions réellement modifiées :
@@ -273,14 +280,13 @@ Chaque changement s'applique aussitôt au passé, comptes archivés compris, et 
 
 **Recalculer** signifie appliquer toutes vos règles : une transaction qu'aucune ne reconnaît plus perd son tag et son libellé de substitution. Corriger un mot-clé trop large répare ainsi l'historique. Le libellé bancaire d'origine n'est jamais modifié.
 
+Le **type** n'est recalculé que pour une opération créée par un relevé (`CONFIRMED`) dont le type n'a jamais été changé à la main (`isTypeLocked`) : virement interne si une règle le demande, sinon dépense ou revenu selon le signe. Une saisie, même rapprochée, garde le type choisi.
+
 Dans la liste, une règle affiche son mot-clé, puis son effet : tag, nouveau libellé et compte, ce dernier seulement si la règle en vise un. Un tag n'affiche que ses usages réels. À partir de 768 px, les actions sont à droite ; sur mobile, elles sont remplacées par des [gestes](#gestes-sur-mobile).
 
 Les libellés et les mots-clés étant chiffrés, la base ne peut pas les chercher : le serveur déchiffre et compare les transactions par lots de 500.
 
-> **Convention du moteur.** Tant que `isManualEdit` vaut `false`, le tag et le libellé de substitution d'une opération viennent uniquement des règles, qui peuvent les réécrire. La saisie manuelle la respecte ; **l'import devra** :
-> - catégoriser les nouvelles opérations avec `findRuleOutcome` (`src/lib/rules/engine.ts`) et le référent du compte ;
-> - comparer chaque ligne à `importHash`, **opérations masquées comprises** (la contrainte d'unicité refuse sinon le doublon) ;
-> - rapprocher les saisies `MANUAL` au lieu de les dupliquer.
+> **Convention du moteur.** Tant que `isManualEdit` vaut `false`, le tag et le libellé de substitution d'une opération viennent uniquement des règles, qui peuvent les réécrire. Il en va de même du type d'une opération de relevé (`DERIVED_TYPE`, `src/lib/rules/matching.ts`). La saisie et l'import la respectent ; toute nouvelle écriture doit en faire autant, avec les règles du référent du compte.
 
 ## Saisie et historique
 
@@ -302,7 +308,8 @@ Avec un compte crédité, deux mouvements miroirs sont créés (`-X` et `+X`, ty
 
 | Action sur un mouvement lié | Effet |
 |---|---|
-| Montant ou date | Reporté sur l'autre mouvement |
+| Montant | Reporté sur l'autre mouvement |
+| Date | Reportée sur l'autre mouvement seulement quand vous la changez : après import, chaque côté garde la date de son relevé |
 | Tag ou libellé | Propre à chaque côté |
 | Passage en dépense ou revenu | Après accord, l'autre mouvement est retiré (masqué s'il vient d'un relevé) |
 | Suppression ou masquage | Les deux mouvements suivent |
@@ -319,10 +326,68 @@ Tout ce qui touche l'autre mouvement exige un **accès en écriture aux deux com
 
 ### Modifier, supprimer
 
-- Modifiables : montant, date, type, libellé de substitution et tag. **Le libellé d'origine (`rawLabel`) n'est jamais réécrit.**
-- Changer le tag ou le libellé verrouille l'opération. Changer le montant, la date ou le type ne la verrouille pas.
+- Modifiables : montant, date, type, libellé de substitution et tag. **Le libellé d'origine (`rawLabel`) ne se modifie pas** ; seul le rapprochement d'une saisie avec un relevé le remplace, une fois, par celui de la banque.
+- Changer le tag ou le libellé verrouille l'opération. Changer le montant ou la date ne la verrouille pas. Changer le type verrouille seulement le type (`isTypeLocked`).
 - Une opération modifiée entretemps (autre membre, règle) refuse l'enregistrement : il faut la rouvrir.
 - Une opération importée (`importHash`) peut être **masquée** (`hiddenAt`) : hors solde et hors historique, restaurable par le filtre « Masquées », et jamais recréée par un nouvel import. La restauration lui réapplique les règles si elle n'est pas verrouillée. Elle peut aussi être supprimée définitivement.
+
+## Import de relevés
+
+La page `/import` ajoute les opérations d'un relevé à un compte **courant, professionnel ou d'épargne** actif. PEA, PEE et cryptoactifs ont une valeur variable : ils se tiennent à la main.
+
+### Parcours
+
+1. **Compte, puis fichier** (glissé ou choisi). Aucun compte n'est présélectionné.
+2. **Récapitulatif**, avant tout enregistrement : compte destinataire, fichier, format reconnu, période, puis les fusions automatiques, les nouvelles opérations et les lignes écartées avec leur raison. Chaque fusion peut être refusée (« Ne pas fusionner »).
+3. **Conflits**, s'il y en a, sur un écran dédié : la ligne de la banque à gauche, les choix à droite (au-dessus et en dessous sur mobile). Le « retour » du téléphone ramène au récapitulatif sans perdre les choix.
+4. **Validation**, en une seule écriture : tout ou rien. Un bilan donne les opérations ajoutées, les saisies fusionnées et les doublons ignorés.
+
+Si le compte, ses saisies, les règles ou le référent ont changé depuis le récapitulatif, rien n'est enregistré et un nouveau récapitulatif s'affiche.
+
+### Formats
+
+| Format | Particularités |
+|---|---|
+| CSV BoursoBank | La première colonne « Solde » est le montant. La date de valeur est retenue. Les libellés et catégories « suggérés » sont ignorés |
+| CSV La Banque Postale | Ancien encodage Windows accepté. L'en-tête (numéro de compte, solde) est ignoré. Les lignes « … EN COURS » sont écartées |
+| CSV Revolut | En français ou en anglais. Seules les opérations terminées dans la devise du compte sont gardées ; montant importé = montant − frais. L'épargne mêlée au compte courant est écartée |
+| OFX, QFX | SGML ou XML : `FITID`, `DTPOSTED`, `TRNAMT`, `NAME` et `MEMO`. Un fichier qui réunit plusieurs comptes est refusé |
+
+Le format est reconnu d'après le contenu. **Excel (`.xlsx`) n'est pas pris en charge.** Une ligne illisible arrête tout l'import au lieu d'être ignorée. Limites : 3 Mo et 2 000 opérations par fichier (`MAX_IMPORT_LINES`).
+
+> **Non vérifié :** les lecteurs CSV suivent des exports observés en novembre 2026. La lecture OFX n'a été testée qu'avec des fichiers inventés. Le calcul des frais Revolut n'a pas été vu sur un export réel : le récapitulatif avertit si le solde du relevé ne le confirme pas.
+
+### Doublons
+
+Le serveur calcule pour chaque ligne une empreinte HMAC-SHA256 (`importHash`), propre au compte. Une empreinte déjà présente, **opérations masquées comprises**, est ignorée.
+
+| Format | L'empreinte repose sur |
+|---|---|
+| OFX, QFX | `FITID` |
+| Revolut | Date et heure de fin, montant, libellé et solde (la devise est celle du compte) |
+| BoursoBank, La Banque Postale | Date, montant et libellé. Le solde de BoursoBank, donné en fin de journée, est exclu |
+
+Les lignes identiques sont **numérotées** (1re, 2e…) : deux passages à la laverie le même jour restent deux opérations. Pour que cela reste vrai d'un import à l'autre :
+
+- **gardez le même format** pour un compte : le même relevé en CSV puis en OFX serait importé deux fois ;
+- **exportez des journées entières** ;
+- si une banque réécrit le libellé d'une opération déjà importée, elle réapparaît comme nouvelle : le récapitulatif permet de le voir avant de valider.
+
+**Ne changez pas la composition des empreintes** (`src/lib/import/fingerprint.ts`) : tout l'historique serait réimporté.
+
+### Rapprochement des saisies
+
+Une saisie `MANUAL` du même compte correspond à une ligne si le **montant est identique au centime** (signe compris) et si les dates sont à **3 jours au plus**. La date comparée est celle de **l'achat** quand le relevé la donne (dans le libellé d'une opération par carte, ou la date de début chez Revolut), sinon la date bancaire : la banque comptabilise souvent un achat plusieurs jours après.
+
+| Situation | Résultat |
+|---|---|
+| Aucune saisie possible | Nouvelle opération `CONFIRMED`, catégorisée par les règles |
+| Une saisie possible pour une seule ligne | Fusion automatique |
+| Plusieurs saisies, ou plusieurs lignes pour la même saisie | Départage par la ressemblance des libellés ; sinon, conflit à trancher |
+
+Une saisie ne confirme **qu'une ligne**. À la fusion, elle devient `RECONCILED` et prend le libellé et la date de la banque. Ce que vous voyiez est conservé : votre libellé reste en titre (`customLabel`), votre tag et votre type aussi. Les règles ne complètent qu'un tag absent. L'opération est ensuite verrouillée (`isManualEdit`), pour qu'aucune règle n'efface ce libellé.
+
+Il n'existe **pas d'annulation d'un import** : une opération importée se masque ou se supprime une à une. Relisez le récapitulatif avant de valider.
 
 ## Interface
 
@@ -526,8 +591,23 @@ Un compte joint utilise les tags d'une seule personne, le **référent** (`Accou
 | Par un virement partagé, modifier ou supprimer un mouvement sur le compte privé de l'autre personne | Montant, date, type et suppression exigent l'accès aux deux comptes ; son nom n'est pas affiché sans accès |
 | Découvrir tous les tags privés du référent d'un compte joint | L'autre membre ne choisit que parmi les tags déjà présents sur le compte, et le serveur le vérifie |
 | Texte recherché conservé dans des journaux ou l'historique du navigateur | Recherche envoyée en POST, jamais dans l'adresse ; le titre de l'onglet ne reprend pas le nom du compte |
-| Falsifier le libellé bancaire | Aucune action n'écrit `rawLabel` après la création |
+| Falsifier le libellé bancaire | Seul le rapprochement d'une saisie avec un relevé écrit `rawLabel` après la création |
 | Écraser le changement d'une autre personne | L'écriture exige la version affichée |
+
+### Import
+
+| Risque | Protection |
+|---|---|
+| Le relevé complet, avec le numéro de compte et les soldes, arrive sur le serveur | Le fichier est lu dans le navigateur. Seules les opérations sont envoyées : dates, montant, libellé, et ce qui les identifie (`FITID`, ou horodatage et solde de la ligne chez Revolut) |
+| Les libellés, qui peuvent contenir des IBAN de tiers ou des chiffres de carte | Envoyés en HTTPS, puis chiffrés en base ; le texte n'est jamais dans une adresse |
+| Un envoi fabriqué sans passer par la page | Chaque valeur est revalidée (`lib/validations/import.ts`), les champs inconnus sont écartés, et le serveur calcule lui-même les empreintes, le type, le tag et le libellé |
+| Écrire sur le compte d'autrui, un compte archivé ou un PEA | Appartenance, état et type filtrés au calcul, puis revérifiés dans l'écriture |
+| Enregistrer autre chose que ce qui a été relu | Le serveur refait le calcul à la validation et exige la signature HMAC du récapitulatif |
+| Saisie, référent ou accès modifiés pendant l'écriture ; deux imports simultanés | Transaction unique, écritures conditionnelles et unicité de `(accountId, importHash)` : tout est annulé |
+| Relevé importé sur le mauvais compte | Aucun compte présélectionné ; le récapitulatif nomme le compte avant toute écriture |
+| Sur un compte joint, essayer les règles privées du référent sans rien écrire | Le récapitulatif de l'autre membre ne montre ni tag, ni libellé, ni virement issus des règles |
+| Fichier piégé ou démesuré | Aucune bibliothèque tierce de lecture ; limites de taille et de lignes ; le contenu est affiché comme du texte |
+| Corps de requête volumineux | La limite des Server Actions passe de 1 à 2 Mo (`next.config.ts`), pour toutes les actions |
 
 ### Limite de débit
 
@@ -558,17 +638,21 @@ En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 dem
 |---|---|---|
 | La personne qui détient `ENCRYPTION_KEY` et l'accès à la base peut tout déchiffrer | Le serveur chiffre avec une clé unique ; y remédier demanderait de refondre le chiffrement | Limiter qui détient ces secrets ; des clés par utilisateur demanderaient une autre conception |
 | La personne invitée à un compte joint n'est pas notifiée par email | Choix actuel : aucun service d'envoi d'email | Pastille sur « Comptes » et alerte sur l'accueil ; prévenir la personne directement |
-| L'import à venir pourrait poser un tag privé sur un compte joint, ou recréer une opération masquée | Il n'existe pas encore | Respecter la [convention du moteur de règles](#moteur-de-règles-regles-tags-onglet-règles) et passer par `isTagAllowed` (`src/lib/transactions/access.ts`) |
+| Un membre d'un compte peut fabriquer des opérations « Confirmées par relevé » | Le fichier est lu dans le navigateur : le serveur ne peut pas prouver qu'une ligne vient de la banque | « Confirmée » signifie « venue d'un import ». N'inviter sur un compte joint que des personnes de confiance |
+| Sur un compte joint, l'autre membre peut découvrir l'effet des règles du référent en important ou en saisissant des libellés choisis | Les règles du référent s'appliquent à toutes les opérations du compte | Chaque essai laisse une opération visible. N'inviter que des personnes de confiance |
+| Un relevé importé sur le mauvais compte se corrige opération par opération | Pas d'annulation d'import | Relire le récapitulatif. **À étudier :** « Annuler cet import », qui demande d'enregistrer le lot de chaque opération |
+| Un import après le changement de libellé d'une banque, ou dans un autre format, crée des doublons | Sans identifiant bancaire, le libellé fait partie de l'empreinte | Garder le même format et relire les nouvelles opérations du récapitulatif |
+| Un très long relevé peut dépasser la durée permise à une fonction Vercel ou à une transaction Turso | Non mesuré sur Vercel ni Turso | Rien n'est alors écrit : importer des périodes plus courtes |
 | Sur un compte joint, chaque membre peut modifier ou supprimer toutes les opérations, sans trace de l'auteur | Choix retenu : droits égaux ; le schéma n'enregistre pas l'auteur | N'inviter que des personnes de confiance. Un journal des modifications permettrait de savoir qui a fait quoi |
-| La recherche déchiffre l'historique d'un compte jusqu'à trouver assez de lignes | La base ne peut pas chercher dans un texte chiffré | À mesurer après l'import ; au besoin, imposer une plage de dates |
+| La recherche déchiffre l'historique d'un compte jusqu'à trouver assez de lignes | La base ne peut pas chercher dans un texte chiffré | À mesurer sur un long historique ; au besoin, imposer une plage de dates |
 | Au changement de référent (activation ou fin d'un compte joint), les libellés de substitution posés par les règles de l'ancien référent restent visibles par l'autre personne | Seuls les tags sont détachés à ces moments | Ne rien écrire de privé dans un libellé d'un compte partagé. **À traiter :** recalculer alors les transactions non corrigées avec les règles du nouveau référent |
 | Les montants, les dates, les types de compte et les noms des tags sont en clair dans la base | Choix du schéma : les calculs et les tris en ont besoin | Limiter l'accès à la base ; ne rien écrire de sensible dans un nom de tag |
-| Une règle très large sur un long historique peut dépasser la durée permise à une fonction Vercel | Chaque transaction doit être déchiffrée, et chaque nouveau libellé rechiffré | Réenregistrer la règle termine le travail sans risque. À mesurer avec l'import ; au besoin, traiter le recalcul en tâche de fond |
+| Une règle très large sur un long historique peut dépasser la durée permise à une fonction Vercel | Chaque transaction doit être déchiffrée, et chaque nouveau libellé rechiffré | Réenregistrer la règle termine le travail sans risque. À mesurer sur un long historique ; au besoin, traiter le recalcul en tâche de fond |
 | La limite de débit n'arrête pas un afflux massif de requêtes, qui consomme aussi le quota de la base | L'application ne peut agir qu'après avoir reçu la requête | En complément, au déploiement, une règle du pare-feu Vercel sur `/api/auth/*` |
 
 ### Dépôt public
 
-Ne versionnez jamais de secret, de base de données ni de relevé bancaire. `.gitignore` exclut `.env*` (sauf `.env.example`), les bases locales, `data/` et les fichiers `*.csv`, `*.ofx`, `*.qfx`, `*.qif`, `*.xls`, `*.xlsx`.
+Ne versionnez jamais de secret, de base de données ni de relevé bancaire. `.gitignore` exclut `.env*` (sauf `.env.example`), les bases locales, `data/` et les fichiers `*.csv`, `*.tsv`, `*.ofx`, `*.qfx`, `*.qif`, `*.xls`, `*.xlsx`, `*.pdf`. Un relevé renommé avec une autre extension ne serait pas exclu : vérifiez `git status` avant de commiter.
 
 ## Conventions de développement
 

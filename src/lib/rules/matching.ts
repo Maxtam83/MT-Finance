@@ -25,6 +25,8 @@ export interface MatchRule {
 export interface OutcomeRule extends MatchRule {
   tagId: string | null;
   replacementLabel: string | null;
+  /** La règle fait des opérations de relevé qu'elle reconnaît des virements internes. */
+  isTransfer: boolean;
 }
 
 export interface MatchTarget {
@@ -36,6 +38,24 @@ export interface MatchTarget {
 export interface Outcome {
   tagId: string | null;
   label: string | null;
+  isTransfer: boolean;
+}
+
+/**
+ * Condition sous laquelle les règles écrivent le type d'une opération : elle vient
+ * d'un relevé sans saisie manuelle à l'origine, et son type n'a jamais été choisi.
+ */
+export const DERIVED_TYPE = { status: "CONFIRMED", isTypeLocked: false } as const;
+
+/** Indique si le type de cette opération vient des règles et du signe du montant. */
+export function hasDerivedType(row: { status: string; isTypeLocked: boolean }): boolean {
+  return row.status === DERIVED_TYPE.status && !row.isTypeLocked;
+}
+
+/** Type d'une opération de relevé : virement interne si une règle le dit, sinon selon le signe. */
+export function importedType(amount: number, isTransfer: boolean) {
+  if (isTransfer) return "INTERNAL_TRANSFER";
+  return amount < 0 ? "EXPENSE" : "INCOME";
 }
 
 /** Indique si la règle atteint la transaction. */
@@ -54,12 +74,15 @@ export function ruleMatches(rule: MatchRule, target: MatchTarget): boolean {
 export function resolveOutcome(rules: readonly OutcomeRule[], target: MatchTarget): Outcome {
   let tagId: string | null = null;
   let label: string | null = null;
+  let isTransfer = false;
 
   for (const rule of rules) {
     if (!ruleMatches(rule, target)) continue;
     tagId ??= rule.tagId;
     label ??= rule.replacementLabel;
-    if (tagId !== null && label !== null) break;
+    // Une seule règle reconnue suffit : aucune ne retire le virement.
+    isTransfer ||= rule.isTransfer;
+    if (tagId !== null && label !== null && isTransfer) break;
   }
-  return { tagId, label };
+  return { tagId, label, isTransfer };
 }

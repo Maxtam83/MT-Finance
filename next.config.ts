@@ -8,6 +8,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Un relevé de 2 000 opérations (`MAX_IMPORT_LINES`) dépasse le mégaoctet admis par défaut.
+    serverActions: { bodySizeLimit: "2mb" },
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

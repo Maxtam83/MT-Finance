@@ -41,6 +41,7 @@ const ruleNamed = (id: string, pattern: string): RuleSummary => ({
   accountId: null,
   accountName: null,
   tag: null,
+  isTransfer: false,
   status: "active",
 });
 

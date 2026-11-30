@@ -143,6 +143,9 @@ model Rule {
   tagId             String?
   tag               Tag?     @relation(fields: [tagId], references: [id], onDelete: SetNull)
 
+  // Les opérations importées reconnues deviennent des virements internes.
+  isTransfer        Boolean  @default(false)
+
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -170,6 +173,8 @@ model Transaction {
   tag           Tag?     @relation(fields: [tagId], references: [id], onDelete: SetNull)
 
   isManualEdit  Boolean  @default(false)
+  // Type choisi à la main sur une opération de relevé : les règles ne le changent plus.
+  isTypeLocked  Boolean  @default(false)
   importHash    String?  // Hash HMAC-SHA256 du FITID / ligne CSV
 
   // Commun aux deux mouvements miroirs d'un virement interne.

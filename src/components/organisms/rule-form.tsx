@@ -3,6 +3,7 @@
 import { createRule, updateRule } from "@/actions/rules";
 import { Button } from "@/components/atoms/button";
 import { FormMessage } from "@/components/atoms/form-message";
+import { CheckboxField } from "@/components/molecules/checkbox-field";
 import { FormField } from "@/components/molecules/form-field";
 import { SelectField } from "@/components/molecules/select-field";
 import { useActionForm } from "@/hooks/use-action-form";
@@ -71,7 +72,7 @@ export function RuleForm({ rule, tags, accounts, onClose }: RuleFormProps) {
           ...tags.map((tag) => ({ value: tag.id, label: tag.name })),
         ]}
         defaultValue={rule?.tag?.id ?? ""}
-        hint="Associez un tag, un libellé de substitution, ou les deux."
+        hint="Choisissez au moins une action : tag, libellé de substitution ou virement interne."
       />
       <FormField
         id={`rule-label-${suffix}`}
@@ -80,6 +81,13 @@ export function RuleForm({ rule, tags, accounts, onClose }: RuleFormProps) {
         placeholder="Ex. : Abonnement Free"
         defaultValue={rule?.replacementLabel ?? ""}
         maxLength={RULE_LABEL_MAX_LENGTH}
+      />
+      <CheckboxField
+        id={`rule-transfer-${suffix}`}
+        name="isTransfer"
+        label="Virement interne"
+        hint="Les opérations de relevé reconnues deviennent des virements entre vos comptes. Un IBAN fait un mot-clé précis."
+        defaultChecked={rule?.isTransfer ?? false}
       />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="lg" disabled={isPending}>

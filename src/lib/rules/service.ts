@@ -31,12 +31,13 @@ async function findRefusal(userId: string, { tagId, accountId }: RuleInput): Pro
 }
 
 /** Champs enregistrés : le mot-clé et le libellé sont chiffrés. */
-function toStoredFields({ pattern, replacementLabel, tagId, accountId }: RuleInput) {
+function toStoredFields({ pattern, replacementLabel, tagId, accountId, isTransfer }: RuleInput) {
   return {
     pattern: encrypt(pattern),
     replacementLabel: replacementLabel === null ? null : encrypt(replacementLabel),
     tagId,
     accountId,
+    isTransfer,
   };
 }
 

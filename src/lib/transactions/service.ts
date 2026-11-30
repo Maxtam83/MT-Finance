@@ -6,6 +6,8 @@ import { encrypt, tryDecrypt } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import { failure, success } from "@/lib/results";
 import { findRuleOutcome } from "@/lib/rules/engine";
+import { hasDerivedType, importedType } from "@/lib/rules/matching";
+import type { Outcome } from "@/lib/rules/matching";
 import {
   ACCOUNT_CONTEXT_SELECT,
   findAccountContext,
@@ -46,10 +48,15 @@ function assertWritten({ count }: { count: number }): void {
   if (count !== 1) throw new Refusal(STALE);
 }
 
+/** Champs d'une opération non verrouillée, tels que les règles les donnent. */
+function fromOutcome({ tagId, label }: Outcome) {
+  return { tagId, customLabel: label === null ? null : encrypt(label), isManualEdit: false };
+}
+
 /**
- * Tag et libellé donnés à une opération. Un tag choisi à la main la verrouille ;
- * sinon, ou si ce tag n'a pas cours sur le compte, les règles du référent
- * s'appliquent.
+ * Tag et libellé donnés à une opération saisie. Un tag choisi à la main la
+ * verrouille ; sinon, ou si ce tag n'a pas cours sur le compte, les règles du
+ * référent s'appliquent.
  */
 async function categorize(
   userId: string,
@@ -60,12 +67,7 @@ async function categorize(
   if (chosenTagId !== null && (await isTagAllowed(userId, account, chosenTagId))) {
     return { tagId: chosenTagId, customLabel: null, isManualEdit: true };
   }
-  const outcome = await findRuleOutcome(account.referentId, account.id, label);
-  return {
-    tagId: outcome.tagId,
-    customLabel: outcome.label === null ? null : encrypt(outcome.label),
-    isManualEdit: false,
-  };
+  return fromOutcome(await findRuleOutcome(account.referentId, account.id, label));
 }
 
 /** Saisit une opération, ou les deux mouvements miroirs d'un virement. */
@@ -208,6 +210,8 @@ export async function updateOwnTransaction(
           amount,
           date,
           type: input.type,
+          // Un type corrigé à la main n'est plus recalculé par les règles.
+          ...(input.type === transaction.type ? {} : { isTypeLocked: true }),
           ...(isTagChanged ? { tagId: input.tagId } : {}),
           ...(isLabelChanged
             ? { customLabel: input.customLabel === null ? null : encrypt(input.customLabel) }
@@ -221,7 +225,10 @@ export async function updateOwnTransaction(
 
     const where = { id: counterpart.id, account: writableAccounts(userId) };
     if (!isUnlinking) {
-      assertWritten(await tx.transaction.updateMany({ where, data: { amount: -amount, date } }));
+      // Après import, chaque côté porte la date de son relevé : elle n'est
+      // reportée sur l'autre que si la personne la change.
+      const data = { amount: -amount, ...(isDayChanged ? { date } : {}) };
+      assertWritten(await tx.transaction.updateMany({ where, data }));
       return "Virement mis à jour sur les deux comptes.";
     }
     // Un mouvement importé est masqué : un nouvel import ne doit pas le recréer.
@@ -285,8 +292,12 @@ export async function restoreHiddenTransaction(
     (counterpart ? [transaction, counterpart] : [transaction]).map(async (side) => {
       const rawLabel = tryDecrypt(side.rawLabel);
       if (side.isManualEdit || rawLabel === null) return { id: side.id, data: {} };
-      const account = toAccountContext(side.account);
-      return { id: side.id, data: await categorize(userId, account, rawLabel, null) };
+      const { id: accountId, referentId } = toAccountContext(side.account);
+      const outcome = await findRuleOutcome(referentId, accountId, rawLabel);
+      const typeData = hasDerivedType(side)
+        ? { type: importedType(side.amount, outcome.isTransfer) }
+        : {};
+      return { id: side.id, data: { ...fromOutcome(outcome), ...typeData } };
     }),
   );
 

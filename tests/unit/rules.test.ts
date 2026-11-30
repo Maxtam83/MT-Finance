@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { normalizeForMatch, resolveOutcome, ruleMatches } from "@/lib/rules/matching";
+import {
+  hasDerivedType,
+  importedType,
+  normalizeForMatch,
+  resolveOutcome,
+  ruleMatches,
+} from "@/lib/rules/matching";
 import type { OutcomeRule } from "@/lib/rules/matching";
 import { describeRetroactiveUpdate } from "@/lib/rules/messages";
 import { moveRuleSchema, ruleFormSchema } from "@/lib/validations/rule";
@@ -12,6 +18,7 @@ const rule = (change: Partial<OutcomeRule> & { needle: string }): OutcomeRule =>
   accountId: null,
   tagId: null,
   replacementLabel: null,
+  isTransfer: false,
   ...change,
 });
 
@@ -53,14 +60,53 @@ describe("résolution des conflits", () => {
     expect(resolveOutcome(rules, target("FREE MOBILE"))).toEqual({
       tagId: "t1",
       label: "Abonnement Free",
+      isTransfer: false,
     });
+  });
+
+  test("fait un virement interne dès qu'une règle reconnue le demande, quel que soit son rang", () => {
+    const rules = [
+      rule({ needle: "fr76", tagId: "t1", replacementLabel: "Vers le livret" }),
+      rule({ needle: "autre", isTransfer: true }),
+      rule({ needle: "virement", isTransfer: true }),
+      rule({ needle: "virement", tagId: "t9" }),
+    ];
+
+    expect(resolveOutcome(rules, target("VIREMENT FR76 0000"))).toEqual({
+      tagId: "t1",
+      label: "Vers le livret",
+      isTransfer: true,
+    });
+    expect(resolveOutcome(rules, target("CARTE FR76")).isTransfer).toBe(false);
   });
 
   test("ne donne rien quand aucune règle ne correspond", () => {
     expect(resolveOutcome([rule({ needle: "uber", tagId: "t1" })], target("AUCHAN"))).toEqual({
       tagId: null,
       label: null,
+      isTransfer: false,
     });
+  });
+});
+
+describe("type d'une opération de relevé", () => {
+  test.each([
+    [-500, false, "EXPENSE"],
+    [500, false, "INCOME"],
+    [-500, true, "INTERNAL_TRANSFER"],
+    [500, true, "INTERNAL_TRANSFER"],
+  ])("pour %i centimes (virement : %s), est %s", (amount, isTransfer, expected) => {
+    expect(importedType(amount, isTransfer)).toBe(expected);
+  });
+
+  test.each([
+    ["CONFIRMED", false, true],
+    ["CONFIRMED", true, false],
+    // Le type d'une saisie, rapprochée ou non, a été choisi par la personne.
+    ["MANUAL", false, false],
+    ["RECONCILED", false, false],
+  ])("statut %s, type choisi : %s → recalculé : %s", (status, isTypeLocked, expected) => {
+    expect(hasDerivedType({ status, isTypeLocked })).toBe(expected);
   });
 });
 
@@ -83,6 +129,7 @@ describe("champs d'une règle", () => {
       accountId: null,
       tagId: "t1",
       replacementLabel: null,
+      isTransfer: false,
     });
     expect(
       ruleFormSchema.parse({ ...valid, accountId: "a1", tagId: "", replacementLabel: " Free " }),
@@ -96,13 +143,26 @@ describe("champs d'une règle", () => {
     [{ pattern: "é́" }, "Le mot-clé doit compter au moins 2 caractères."],
     [{ pattern: "a".repeat(101) }, "La saisie est limitée à 100 caractères."],
     [{ replacementLabel: "a".repeat(121) }, "La saisie est limitée à 120 caractères."],
-    [{ tagId: "" }, "Choisissez un tag, un libellé de substitution, ou les deux."],
+    [
+      { tagId: "" },
+      "Choisissez au moins une action : un tag, un libellé de substitution ou le virement interne.",
+    ],
     [{ tagId: "../x" }, "Identifiant invalide."],
     [{ accountId: "a b" }, "Identifiant invalide."],
   ])("refusent %o", (change, message) => {
     const result = ruleFormSchema.safeParse({ ...valid, ...change });
 
     expect(result.error?.issues[0]?.message).toBe(message);
+  });
+
+  test("acceptent une règle qui ne fait que marquer un virement interne", () => {
+    expect(ruleFormSchema.parse({ ...valid, tagId: "", isTransfer: "on" })).toMatchObject({
+      tagId: null,
+      replacementLabel: null,
+      isTransfer: true,
+    });
+    // Une case décochée n'envoie rien.
+    expect(ruleFormSchema.parse({ ...valid, isTransfer: null }).isTransfer).toBe(false);
   });
 
   test("n'acceptent que deux sens de déplacement", () => {

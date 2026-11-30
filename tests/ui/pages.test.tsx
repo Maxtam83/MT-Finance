@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   listTags: vi.fn(),
   listRules: vi.fn(),
   listRuleAccounts: vi.fn(),
+  listImportAccounts: vi.fn(),
   listPasskeys: vi.fn(),
   countOtherSessions: vi.fn(),
   listEntryAccounts: vi.fn(),
@@ -89,6 +90,8 @@ vi.mock("@/lib/rules/queries", () => ({
   listRuleAccounts: mocks.listRuleAccounts,
 }));
 vi.mock("@/lib/tags/queries", () => ({ listTags: mocks.listTags }));
+vi.mock("@/actions/import", () => ({}));
+vi.mock("@/lib/import/queries", () => ({ listImportAccounts: mocks.listImportAccounts }));
 vi.mock("@/actions/transactions", () => ({}));
 vi.mock("@/lib/transactions/queries", () => ({
   listEntryAccounts: mocks.listEntryAccounts,
@@ -115,6 +118,7 @@ beforeEach(() => {
   mocks.listHistory.mockResolvedValue({ rows: [], hasMore: false });
   mocks.listRules.mockResolvedValue([]);
   mocks.listRuleAccounts.mockResolvedValue([]);
+  mocks.listImportAccounts.mockResolvedValue([]);
   mocks.listPasskeys.mockResolvedValue([]);
   mocks.countOtherSessions.mockResolvedValue(0);
   mocks.allowedEmails.mockResolvedValue([{ id: "w1", email: "b@x.fr" }]);
@@ -194,6 +198,29 @@ describe("onglets des règles et des tags", () => {
     await expect(open("regles")).rejects.toBeInstanceOf(RedirectSignal);
     expect(mocks.listRules).not.toHaveBeenCalled();
     expect(mocks.listTags).not.toHaveBeenCalled();
+  });
+});
+
+describe("page d'import", () => {
+  test("propose de choisir un compte et un fichier", async () => {
+    mocks.listImportAccounts.mockResolvedValue([
+      { id: "a1", name: "Courant", type: "CHECKING", currency: "EUR", isShared: false },
+    ]);
+
+    render(await ImportPage());
+
+    expect(mocks.listImportAccounts).toHaveBeenCalledWith("u1");
+    expect(screen.getByLabelText("Compte qui reçoit le relevé")).toBeInTheDocument();
+  });
+
+  test("renvoie vers les comptes quand aucun ne peut recevoir de relevé", async () => {
+    render(await ImportPage());
+
+    expect(screen.getByText(/Aucun compte courant, professionnel/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gérer mes comptes" })).toHaveAttribute(
+      "href",
+      "/comptes",
+    );
   });
 });
 
