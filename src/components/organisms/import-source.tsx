@@ -63,7 +63,9 @@ export function ImportSource({
           Le fichier est lu sur votre appareil et n&apos;est pas envoyé : seules ses opérations le
           sont. Rien n&apos;est enregistré avant votre validation.
         </li>
-        <li>CSV de BoursoBank, La Banque Postale et Revolut, ou fichiers OFX et QFX.</li>
+        <li>
+          CSV de BoursoBank, La Banque Postale, Revolut et Société Générale, ou fichiers OFX et QFX.
+        </li>
         <li>
           Gardez le même format pour un même compte et exportez des journées entières : c&apos;est
           ce qui évite les doublons d&apos;un import à l&apos;autre.

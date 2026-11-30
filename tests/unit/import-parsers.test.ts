@@ -10,6 +10,7 @@ import {
 } from "@/lib/import/fields";
 import { decodeStatement, parseStatement, readStatementFile } from "@/lib/import/parse-statement";
 import { StatementError } from "@/lib/import/types";
+import { importRequestSchema } from "@/lib/validations/import";
 
 // Tous les relevés de ce fichier sont inventés : le dépôt est public, aucune
 // donnée bancaire réelle ne doit y entrer. Seule leur forme suit les exports.
@@ -349,6 +350,164 @@ describe("Revolut", () => {
     expect(skipped).toEqual([
       { reason: "NOT_COMPLETED", date: null, label: "Opération sans libellé", amount: null },
     ]);
+  });
+});
+
+const SG_HEADER =
+  "Date de l'opération;Libellé;Détail de l'écriture;Montant de l'opération;Devise";
+
+/** Ligne d'un export Société Générale : le libellé court coupe le détail. */
+const sgLine = (date: string, detail: string, amount: string, currency = "EUR") =>
+  `${date};${detail.slice(0, 18)};${detail};${amount};${currency}`;
+
+/** Export de la Société Générale : une ligne de compte, une ligne vide, puis le tableau. */
+const sgFile = (lines: string[], count: number = lines.length) =>
+  [
+    `00000000000;01/03/2026;30/03/2026;${count};27/03/2026;1000.00 EUR`,
+    "",
+    SG_HEADER,
+    ...lines,
+    "",
+  ].join("\r\n");
+
+describe("Société Générale", () => {
+  const purchase = "CARTE X0000 24/03 BOUTIQUE 000000000000001IOPD";
+
+  test("lit le détail de chaque opération, sans rien retenir de la ligne de compte", () => {
+    const statement = parse(
+      sgFile([
+        sgLine("25/03/2026", purchase, "-7,77"),
+        sgLine("20/03/2026", "VIR RECU    000000 DE: EMPLOYEUR MOTIF: PAIE", "1200,00"),
+      ]),
+    );
+
+    expect(statement).toEqual({
+      source: "SG_CSV",
+      skipped: [],
+      warnings: [],
+      lines: [
+        {
+          date: "2026-03-25",
+          purchaseDate: "2026-03-24",
+          amount: -777,
+          label: purchase,
+          bankId: null,
+          stamp: null,
+        },
+        {
+          date: "2026-03-20",
+          purchaseDate: null,
+          amount: 120000,
+          label: "VIR RECU 000000 DE: EMPLOYEUR MOTIF: PAIE",
+          bankId: null,
+          stamp: null,
+        },
+      ],
+    });
+  });
+
+  test("prend le libellé court quand le détail manque, et garde les lignes identiques", () => {
+    const { lines } = parse(
+      sgFile([
+        "25/03/2026;COTISATION;  ;-2,45;EUR",
+        sgLine("25/03/2026", "COTISATION", "-2,45"),
+      ]),
+    );
+
+    expect(lines.map((line) => line.label)).toEqual(["COTISATION", "COTISATION"]);
+  });
+
+  test.each([
+    ["CARTE X0000 24/03 BOUTIQUE", "2026-03-24"],
+    ["CARTE X0000 25/03 BOUTIQUE", "2026-03-25"],
+    ["CARTE X0000 24/03", "2026-03-24"],
+    // Un remboursement porte la date de l'achat remboursé.
+    ["CARTE X0000 REMBT 20/03 BOUTIQUE", null],
+    // Après la banque, trop ancienne, impossible, ou hors d'une opération par carte.
+    ["CARTE X0000 26/03 BOUTIQUE", null],
+    ["CARTE X0000 10/02 BOUTIQUE", null],
+    ["CARTE X0000 31/02 BOUTIQUE", null],
+    ["VIR INSTANTANE EMIS DATE: 24/03/2026 23:12", null],
+  ])("lit la date d'achat de « %s »", (detail, expected) => {
+    const [line] = parse(sgFile([sgLine("25/03/2026", detail, "-1,00")])).lines;
+
+    expect(line!.purchaseDate).toBe(expected);
+  });
+
+  test("rend à décembre un achat comptabilisé en janvier", () => {
+    const [line] = parse(
+      sgFile([sgLine("02/01/2026", "CARTE X0000 30/12 BOUTIQUE", "-1,00")]),
+    ).lines;
+
+    expect(line!.purchaseDate).toBe("2025-12-30");
+  });
+
+  test("écarte une autre devise et un montant nul", () => {
+    const statement = parse(
+      sgFile([
+        sgLine("25/03/2026", "ACHAT EN DOLLARS", "-4,00", "USD"),
+        sgLine("25/03/2026", "REGULARISATION", "0,00"),
+        sgLine("25/03/2026", "COTISATION", "-2,45", " eur "),
+      ]),
+    );
+
+    expect(statement.skipped).toEqual([
+      { reason: "OTHER_CURRENCY", date: "2026-03-25", label: "ACHAT EN DOLLARS", amount: -400 },
+      { reason: "ZERO_AMOUNT", date: "2026-03-25", label: "REGULARISATION", amount: 0 },
+    ]);
+    expect(statement.lines).toHaveLength(1);
+  });
+
+  test("avertit quand le nombre d'opérations annoncé n'est pas celui du fichier", () => {
+    const { warnings } = parse(sgFile([sgLine("25/03/2026", "COTISATION", "-2,45")], 3));
+
+    expect(warnings).toEqual([
+      "Opérations annoncées par le relevé : 3, trouvées : 1. Vérifiez que le fichier est complet avant de valider.",
+    ]);
+  });
+
+  test.each([
+    ["sans ligne de compte", []],
+    ["avec une ligne de compte sans nombre", ["00000000000;01/03/2026"]],
+    ["avec un nombre illisible", ["00000000000;01/03/2026;30/03/2026;?"]],
+  ])("n'avertit de rien %s", (_, preamble) => {
+    const text = [...preamble, SG_HEADER, sgLine("25/03/2026", "COTISATION", "-2,45")].join("\n");
+
+    expect(parse(text).warnings).toEqual([]);
+  });
+
+  test("reconnaît le fichier dans l'ancien encodage Windows et avec une apostrophe courbe", () => {
+    const windows = Buffer.from(sgFile([sgLine("25/03/2026", "PRELEVEMENT", "-1,00")]), "latin1");
+    const curly = sgFile([sgLine("25/03/2026", "PRELEVEMENT", "-1,00")]).replaceAll("'", "’");
+
+    expect(parse(decodeStatement(windows)).source).toBe("SG_CSV");
+    expect(parse(curly).source).toBe("SG_CSV");
+  });
+
+  test.each([
+    [sgLine("25 mars", "A", "1,00"), "Ligne 4 : date illisible."],
+    [sgLine("25/03/2026", "A", "gratuit"), "Ligne 4 : montant illisible."],
+    ["25/03/2026;A;B", "Ligne 4 : montant illisible."],
+    // Un « ; » non protégé décalerait les colonnes : tout s'arrête.
+    ["25/03/2026;A;B;C;-1,00;EUR", "Ligne 4 : montant illisible."],
+    ["x", "Ligne 4 : date illisible."],
+  ])("arrête tout sur une ligne illisible (%s)", (line, message) => {
+    expect(() => parse(sgFile([line]))).toThrow(message);
+  });
+
+  test.each([
+    ["aux colonnes différentes", SG_HEADER.replace(";Devise", ";Solde")],
+    ["incomplet", SG_HEADER.replace(";Montant de l'opération;Devise", "")],
+  ])("ne reconnaît pas un tableau %s", (_, header) => {
+    const text = [header, "25/03/2026;A;B;1,00;EUR"].join("\n");
+
+    expect(() => parse(text)).toThrow("Format non reconnu.");
+  });
+
+  test("produit des lignes que le serveur accepte", () => {
+    const { source, lines } = parse(sgFile([sgLine("25/03/2026", purchase, "-7,77")]));
+
+    expect(importRequestSchema.safeParse({ accountId: "c1", source, lines }).success).toBe(true);
   });
 });
 

@@ -1,6 +1,12 @@
 /** Règles de l'import, utilisables côté client et serveur. */
 
-export const STATEMENT_SOURCES = ["BOURSOBANK_CSV", "LBP_CSV", "REVOLUT_CSV", "OFX"] as const;
+export const STATEMENT_SOURCES = [
+  "BOURSOBANK_CSV",
+  "LBP_CSV",
+  "REVOLUT_CSV",
+  "SG_CSV",
+  "OFX",
+] as const;
 
 export type StatementSource = (typeof STATEMENT_SOURCES)[number];
 
@@ -8,6 +14,7 @@ export const STATEMENT_SOURCE_LABELS: Record<StatementSource, string> = {
   BOURSOBANK_CSV: "BoursoBank (CSV)",
   LBP_CSV: "La Banque Postale (CSV)",
   REVOLUT_CSV: "Revolut (CSV)",
+  SG_CSV: "Société Générale (CSV)",
   OFX: "OFX / QFX",
 };
 

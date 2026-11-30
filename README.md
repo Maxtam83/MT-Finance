@@ -352,11 +352,12 @@ Si le compte, ses saisies, les règles ou le référent ont changé depuis le r�
 | CSV BoursoBank | La première colonne « Solde » est le montant. La date de valeur est retenue. Les libellés et catégories « suggérés » sont ignorés |
 | CSV La Banque Postale | Ancien encodage Windows accepté. L'en-tête (numéro de compte, solde) est ignoré. Les lignes « … EN COURS » sont écartées |
 | CSV Revolut | En français ou en anglais. Seules les opérations terminées dans la devise du compte sont gardées ; montant importé = montant − frais. L'épargne mêlée au compte courant est écartée |
+| CSV Société Générale | Ancien encodage Windows accepté. La première ligne (numéro de compte, période, solde) reste dans le navigateur ; le récapitulatif avertit si le nombre d'opérations qu'elle annonce n'est pas celui du fichier. Le libellé retenu est le « Détail de l'écriture », et non le libellé tronqué. Les lignes d'une autre devise que le compte, ou à zéro, sont écartées |
 | OFX, QFX | SGML ou XML : `FITID`, `DTPOSTED`, `TRNAMT`, `NAME` et `MEMO`. Un fichier qui réunit plusieurs comptes est refusé |
 
 Le format est reconnu d'après le contenu. **Excel (`.xlsx`) n'est pas pris en charge.** Une ligne illisible arrête tout l'import au lieu d'être ignorée. Limites : 3 Mo et 2 000 opérations par fichier (`MAX_IMPORT_LINES`).
 
-> **Non vérifié :** les lecteurs CSV suivent des exports observés en novembre 2026. La lecture OFX n'a été testée qu'avec des fichiers inventés. Le calcul des frais Revolut n'a pas été vu sur un export réel : le récapitulatif avertit si le solde du relevé ne le confirme pas.
+> **Non vérifié :** les lecteurs CSV suivent des exports observés en novembre 2026. Celui de la Société Générale n'a vu qu'un export, sans retrait ni opération en cours, et la stabilité des libellés d'un export à l'autre n'est pas vérifiée. La lecture OFX n'a été testée qu'avec des fichiers inventés. Le calcul des frais Revolut n'a pas été vu sur un export réel : le récapitulatif avertit si le solde du relevé ne le confirme pas.
 
 ### Doublons
 
@@ -366,7 +367,7 @@ Le serveur calcule pour chaque ligne une empreinte HMAC-SHA256 (`importHash`), p
 |---|---|
 | OFX, QFX | `FITID` |
 | Revolut | Date et heure de fin, montant, libellé et solde (la devise est celle du compte) |
-| BoursoBank, La Banque Postale | Date, montant et libellé. Le solde de BoursoBank, donné en fin de journée, est exclu |
+| BoursoBank, La Banque Postale, Société Générale | Date, montant et libellé. Le solde de BoursoBank, donné en fin de journée, est exclu |
 
 Les lignes identiques sont **numérotées** (1re, 2e…) : deux passages à la laverie le même jour restent deux opérations. Pour que cela reste vrai d'un import à l'autre :
 
@@ -378,7 +379,7 @@ Les lignes identiques sont **numérotées** (1re, 2e…) : deux passages à la l
 
 ### Rapprochement des saisies
 
-Une saisie `MANUAL` du même compte correspond à une ligne si le **montant est identique au centime** (signe compris) et si les dates sont à **3 jours au plus**. La date comparée est celle de **l'achat** quand le relevé la donne (dans le libellé d'une opération par carte, ou la date de début chez Revolut), sinon la date bancaire : la banque comptabilise souvent un achat plusieurs jours après.
+Une saisie `MANUAL` du même compte correspond à une ligne si le **montant est identique au centime** (signe compris) et si les dates sont à **3 jours au plus**. La date comparée est celle de **l'achat** quand le relevé la donne (dans le libellé d'une opération par carte, ou la date de début chez Revolut), sinon la date bancaire : la banque comptabilise souvent un achat plusieurs jours après. La Société Générale écrit cette date sans l'année (« CARTE X0000 30/12 ») : elle se déduit de la date bancaire. Pour un remboursement (« REMBT »), la date du libellé est celle de l'achat remboursé : c'est la date bancaire qui est comparée.
 
 | Situation | Résultat |
 |---|---|

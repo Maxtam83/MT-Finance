@@ -4,6 +4,10 @@ import { isBoursoBank, parseBoursoBank } from "@/lib/import/formats/boursobank";
 import { findLbpHeader, parseLbp } from "@/lib/import/formats/lbp";
 import { isOfx, parseOfx } from "@/lib/import/formats/ofx";
 import { findRevolutColumns, parseRevolut } from "@/lib/import/formats/revolut";
+import {
+  findSocieteGeneraleHeader,
+  parseSocieteGenerale,
+} from "@/lib/import/formats/societe-generale";
 import { StatementError } from "@/lib/import/types";
 import type { ParsedStatement } from "@/lib/import/types";
 
@@ -13,7 +17,7 @@ import type { ParsedStatement } from "@/lib/import/types";
  */
 
 const UNKNOWN_FORMAT =
-  "Format non reconnu. Formats pris en charge : CSV de BoursoBank, La Banque Postale et Revolut, et fichiers OFX ou QFX.";
+  "Format non reconnu. Formats pris en charge : CSV de BoursoBank, La Banque Postale, Revolut et Société Générale, et fichiers OFX ou QFX.";
 
 /** Texte du fichier : en UTF-8, sinon dans l'ancien encodage Windows de certaines banques. */
 export function decodeStatement(bytes: ArrayBuffer | Uint8Array): string {
@@ -33,6 +37,8 @@ function detectAndParse(text: string, currency: string): ParsedStatement {
   if (first && isBoursoBank(first)) return parseBoursoBank(semicolons);
   const lbpHeader = findLbpHeader(semicolons);
   if (lbpHeader >= 0) return parseLbp(semicolons, lbpHeader);
+  const sgHeader = findSocieteGeneraleHeader(semicolons);
+  if (sgHeader >= 0) return parseSocieteGenerale(semicolons, sgHeader, currency);
 
   const commas = parseCsv(text, ",");
   const columns = commas[0] ? findRevolutColumns(commas[0]) : null;
