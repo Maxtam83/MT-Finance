@@ -3,6 +3,7 @@ import { tryDecrypt } from "@/lib/crypto";
 import type { TagOwnerChoice } from "@/lib/joint-accounts/constants";
 import { pendingRequestFilter } from "@/lib/joint-accounts/service";
 import { prisma } from "@/lib/prisma";
+import { computeBalance } from "@/lib/transactions/balance";
 
 /** Demande reçue : de quoi décider, sans aucun montant ni opération. */
 export interface ReceivedRequest {
@@ -23,6 +24,8 @@ export interface AccountSummary {
   /** En centimes. */
   initialBalance: number;
   initialBalanceDate: Date;
+  /** Solde actuel, en centimes. */
+  balance: number;
   isOwner: boolean;
   /** Renseigné quand le compte est joint. */
   joint: { sharedWith: string; tagOwner: string } | null;
@@ -95,7 +98,10 @@ export async function listAccountSummaries(
     },
   });
 
-  return accounts.map((account) => {
+  // Seuls les comptes dont la personne est membre ont été lus.
+  const balances = await Promise.all(accounts.map(computeBalance));
+
+  return accounts.map((account, index) => {
     const other = account.members.find((member) => member.userId !== userId);
     const tagOwner = account.members.find((member) => member.userId === account.tagOwnerId);
 
@@ -107,6 +113,7 @@ export async function listAccountSummaries(
       isActive: account.isActive,
       initialBalance: account.initialBalance,
       initialBalanceDate: account.initialBalanceDate,
+      balance: balances[index]!,
       isOwner: account.members.some(
         (member) => member.userId === userId && member.role === "OWNER",
       ),

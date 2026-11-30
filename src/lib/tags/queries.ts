@@ -20,7 +20,8 @@ export async function listTags(userId: string): Promise<TagSummary[]> {
       name: true,
       color: true,
       nature: true,
-      _count: { select: { transactions: true, rules: true } },
+      // Les opérations masquées ne sont pas annoncées comme des usages.
+      _count: { select: { transactions: { where: { hiddenAt: null } }, rules: true } },
     },
   });
 

@@ -8,12 +8,10 @@ import { AddPasskeyButton } from "@/components/molecules/add-passkey-button";
 import { AllowedUserRow } from "@/components/molecules/allowed-user-row";
 import { BottomNavLink } from "@/components/molecules/bottom-nav-link";
 import { Brand } from "@/components/molecules/brand";
-import { CancelRequestButton } from "@/components/molecules/cancel-request-button";
 import { CardHeading } from "@/components/molecules/card-heading";
 import { ConfirmAction } from "@/components/molecules/confirm-action";
 import { ConsentCheckbox } from "@/components/molecules/consent-checkbox";
 import { EmptyState } from "@/components/molecules/empty-state";
-import { EndSharingButton } from "@/components/molecules/end-sharing-button";
 import { ErrorAlert } from "@/components/molecules/error-alert";
 import { FormField } from "@/components/molecules/form-field";
 import { InfoList } from "@/components/molecules/info-list";
@@ -257,13 +255,6 @@ describe("actions confirmées", () => {
 
   test.each([
     [
-      "Annuler la demande",
-      "Confirmer l'annulation",
-      "cancel" as const,
-      <CancelRequestButton key="c" requestId="r1" inviteeEmail="bob@x.fr" />,
-      /bob@x\.fr/,
-    ],
-    [
       "Accepter",
       "Valider le compte joint",
       "accept" as const,
@@ -302,33 +293,6 @@ describe("actions confirmées", () => {
     expect(dialog).toHaveTextContent(/accéderez à tout son historique/);
     expect(dialog).toHaveTextContent(tags);
   });
-});
-
-describe("fin du partage", () => {
-  test.each([
-    [true, "Arrêter le partage", "Confirmer l'arrêt du partage", /b@x.fr perdra l'accès/, "stop" as const],
-    [false, "Quitter le compte joint", "Confirmer mon départ", /Vous perdrez l'accès/, "leave" as const],
-  ])(
-    "propriétaire : %s — annonce les conséquences avant d'agir",
-    async (isOwner, trigger, confirm, warning, action) => {
-      mocks[action].mockResolvedValue(done);
-      const user = userEvent.setup();
-      render(
-        <EndSharingButton accountId="c1" accountName="Livret" isOwner={isOwner} sharedWith="b@x.fr" />,
-      );
-
-      await user.click(screen.getByRole("button", { name: trigger }));
-      expect(screen.getByRole("dialog", { name: trigger })).toHaveAccessibleDescription(
-        /Compte «\sLivret\s» partagé avec b@x\.fr/,
-      );
-      expect(screen.getByText(warning)).toBeInTheDocument();
-      expect(mocks[action]).not.toHaveBeenCalled();
-      await user.click(screen.getByRole("button", { name: confirm }));
-
-      await waitFor(() => expect(mocks[action]).toHaveBeenCalled());
-      expect(sentFields(mocks[action])).toEqual({ accountId: "c1" });
-    },
-  );
 });
 
 describe("thème", () => {

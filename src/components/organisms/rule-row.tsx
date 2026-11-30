@@ -12,13 +12,14 @@ import type { RuleChoices } from "@/components/organisms/rule-form";
 import type { RowReordering } from "@/hooks/use-drag-reorder";
 import { quote } from "@/lib/format";
 import type { RuleSummary } from "@/lib/rules/queries";
+import { cn } from "@/lib/utils";
 
 interface RuleRowProps extends RuleChoices {
   rule: RuleSummary;
   /** Rang d'application, à partir de 1. */
   rank: number;
   isLast: boolean;
-  /** Déplacement sur mobile, piloté par la liste. */
+  /** Déplacement, piloté par la liste. */
   reordering: RowReordering;
 }
 
@@ -53,8 +54,16 @@ export function RuleRow({ rule, rank, isLast, tags, accounts, reordering }: Rule
         {rank}
       </span>
       <RuleDescription rule={rule} />
-      {/* Boutons réservés à l'ordinateur : sur mobile, les gestes les remplacent. */}
-      <div className="hidden md:-mr-2 md:flex md:items-center md:justify-end">
+      {/*
+        Boutons réservés à l'ordinateur, au-dessus de la surface du clic maintenu.
+        En mode déplacement, la poignée prend leur place.
+      */}
+      <div
+        className={cn(
+          "hidden md:relative md:z-[2] md:-mr-2 md:flex md:items-center md:justify-end",
+          reordering.isActive && "md:invisible",
+        )}
+      >
         <MoveRuleButtons ruleId={rule.id} label={label} isFirst={rank === 1} isLast={isLast} />
         <ActionDialog
           title="Modifier la règle"

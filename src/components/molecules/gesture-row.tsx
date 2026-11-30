@@ -10,6 +10,7 @@ import type { RemovalSettings } from "@/components/molecules/confirm-action";
 import { DragHandle } from "@/components/molecules/drag-handle";
 import type { RowReordering } from "@/hooks/use-drag-reorder";
 import { useHistoryDialog } from "@/hooks/use-history-dialog";
+import { useIsWideScreen } from "@/hooks/use-is-wide-screen";
 import { useRowGestures } from "@/hooks/use-row-gestures";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,8 @@ interface GestureRowProps {
   editTitle: string;
   /** Formulaire de modification ; il reçoit de quoi refermer son écran. */
   editContent: (close: () => void) => ReactNode;
-  removal: RemovalSettings;
+  /** Absent quand la ligne ne peut pas être supprimée : le glissement est alors inactif. */
+  removal?: RemovalSettings;
   reordering?: RowReordering;
   /** Disposition du contenu de la ligne. */
   className: string;
@@ -29,10 +31,10 @@ interface GestureRowProps {
 }
 
 /**
- * Ligne d'une liste. Sur mobile : la toucher ouvre sa modification, la glisser
- * vers la gauche découvre « Supprimer » et, si la liste s'ordonne, la maintenir
- * permet de la déplacer. À partir de 768 px, ces gestes disparaissent au profit
- * des boutons que le contenu affiche.
+ * Ligne d'une liste. Sur mobile : la toucher ouvre sa modification et la glisser
+ * vers la gauche découvre « Supprimer ». À partir de 768 px, les boutons que le
+ * contenu affiche les remplacent. Si la liste s'ordonne, maintenir la ligne
+ * permet de la déplacer, au doigt comme à la souris.
  */
 export function GestureRow({
   label,
@@ -49,6 +51,7 @@ export function GestureRow({
   const [view, setView] = useState<"edit" | "removal">("edit");
   const isMoving = reordering?.isActive ?? false;
   const shift = reordering?.shift ?? null;
+  const isWide = useIsWideScreen();
 
   /** Ouvre l'écran de la ligne sur la vue demandée. */
   function openScreen(next: "edit" | "removal") {
@@ -58,10 +61,17 @@ export function GestureRow({
 
   // Les refs sont sorties une à une : le reste se lit sans risque pendant le rendu.
   const { rowRef, surfaceRef, offset, isSwiping, close, surfaceHandlers } = useRowGestures({
-    onTap: () => (isMoving ? reordering?.onSelect() : openScreen("edit")),
+    onTap: () => {
+      if (isMoving) reordering?.onSelect();
+      // Sur ordinateur, la modification passe par son bouton.
+      else if (!isHoldOnly) openScreen("edit");
+    },
     holdDrag: reordering?.drag,
-    canSwipe: !isMoving,
+    canSwipe: !isWide && !isMoving && removal !== undefined,
   });
+  // Sur ordinateur et hors déplacement, la surface ne sert qu'au clic maintenu.
+  const isHoldOnly = isWide && !isMoving && reordering !== undefined;
+  const action = isMoving ? "Sélectionner" : isHoldOnly ? "Maintenir pour déplacer" : "Ouvrir";
 
   return (
     <li
@@ -69,13 +79,13 @@ export function GestureRow({
       style={{ "--shift": `${shift ?? 0}px` } as CSSProperties}
       className={cn(
         "relative overflow-hidden",
-        shift !== null && "max-md:translate-y-(--shift)",
+        shift !== null && "translate-y-(--shift)",
         // Les voisines glissent pour céder la place ; la ligne tenue suit le doigt sans retard.
-        shift !== null && !reordering?.isDragged && "max-md:transition-transform",
+        shift !== null && !reordering?.isDragged && "transition-transform",
         // Le liseré distingue la ligne tenue, l'ombre se voyant peu en thème sombre.
         reordering?.isDragged &&
-          "max-md:z-10 max-md:bg-popover max-md:shadow-card max-md:ring-2 max-md:ring-brand/50 max-md:ring-inset",
-        isMoving && reordering?.isSelected && !reordering.isDragged && "max-md:bg-brand/10",
+          "z-10 bg-popover shadow-card ring-2 ring-brand/50 ring-inset",
+        isMoving && reordering?.isSelected && !reordering.isDragged && "bg-brand/10",
       )}
     >
       <div
@@ -91,10 +101,16 @@ export function GestureRow({
           type="button"
           ref={surfaceRef}
           {...surfaceHandlers}
-          aria-label={`${isMoving ? "Sélectionner" : "Ouvrir"} ${label}`}
+          aria-label={`${action} ${label}`}
+          // Rien à activer au clavier : le bouton « Réorganiser les règles » y supplée.
+          tabIndex={isHoldOnly ? -1 : undefined}
           aria-pressed={isMoving ? reordering?.isSelected : undefined}
           // Le défilement vertical et le zoom restent au navigateur.
-          className="absolute inset-0 z-[1] touch-pan-y touch-pinch-zoom outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset md:hidden"
+          className={cn(
+            "absolute inset-0 z-[1] touch-pan-y touch-pinch-zoom outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+            // Une liste qu'on ne peut pas ordonner n'a aucun geste sur ordinateur.
+            reordering ? "md:cursor-grab" : "md:hidden",
+          )}
         />
         {reordering && isMoving ? (
           <DragHandle drag={reordering.drag} />
@@ -125,26 +141,28 @@ export function GestureRow({
       ) : null}
       <Dialog open={screen.isOpen} onOpenChange={screen.setOpen}>
         <DialogContent
-          title={view === "edit" ? editTitle : removal.title}
+          title={view === "removal" && removal ? removal.title : editTitle}
           description={subject}
         >
-          {view === "edit" ? (
+          {view === "removal" && removal ? (
+            <ConfirmForm {...removal} onDone={screen.close} />
+          ) : (
             <>
               {editContent(screen.close)}
               {/* La suppression reste possible sans le geste, au clavier comme au lecteur d'écran. */}
-              <Button
-                type="button"
-                variant="destructive"
-                size="lg"
-                className="w-full"
-                onClick={() => setView("removal")}
-              >
-                <Trash2 aria-hidden />
-                {removal.title}
-              </Button>
+              {removal ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => setView("removal")}
+                >
+                  <Trash2 aria-hidden />
+                  {removal.title}
+                </Button>
+              ) : null}
             </>
-          ) : (
-            <ConfirmForm {...removal} onDone={screen.close} />
           )}
         </DialogContent>
       </Dialog>

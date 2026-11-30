@@ -172,12 +172,19 @@ model Transaction {
   isManualEdit  Boolean  @default(false)
   importHash    String?  // Hash HMAC-SHA256 du FITID / ligne CSV
 
+  // Commun aux deux mouvements miroirs d'un virement interne.
+  transferId    String?
+  // Opération masquée : hors solde et hors historique, mais sa trace d'import
+  // reste, pour qu'un nouvel import ne la recrée pas.
+  hiddenAt      DateTime?
+
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   @@unique([accountId, importHash])
   @@index([accountId, date])
   @@index([accountId, amount, date])
+  @@index([transferId])
 }
 
 // ==========================================

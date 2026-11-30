@@ -8,7 +8,7 @@ import type { DragHandlers } from "@/hooks/use-row-gestures";
 
 /**
  * Poignée du mode déplacement : la ligne suit le doigt dès qu'il se pose. Elle
- * n'est qu'un repère tactile : au clavier et au lecteur d'écran, le même
+ * n'est qu'un repère de pointage : au clavier et au lecteur d'écran, le même
  * déplacement se fait avec les boutons « Monter » et « Descendre ».
  */
 export function DragHandle({ drag }: { drag: DragHandlers }) {
@@ -39,7 +39,7 @@ export function DragHandle({ drag }: { drag: DragHandlers }) {
       aria-hidden
       data-slot="drag-handle"
       // `touch-none` : sur la poignée, le doigt déplace la ligne au lieu de faire défiler.
-      className="absolute inset-y-0 right-0 z-[2] flex w-14 cursor-grab touch-none items-center justify-center text-muted-foreground select-none md:hidden"
+      className="absolute inset-y-0 right-0 z-[2] flex w-14 cursor-grab touch-none items-center justify-center text-muted-foreground select-none"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(event) => release(event, drag.end)}

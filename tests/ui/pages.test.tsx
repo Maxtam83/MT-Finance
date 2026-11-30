@@ -4,6 +4,7 @@ import { isValidElement } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import AdminPage from "@/app/(app)/admin/page";
+import AccountHistoryPage from "@/app/(app)/comptes/[accountId]/page";
 import AccountsPage from "@/app/(app)/comptes/page";
 import ImportPage from "@/app/(app)/import/page";
 import InvestmentsPage from "@/app/(app)/investissements/page";
@@ -18,7 +19,7 @@ import { AppShell } from "@/components/templates/app-shell";
 import { AuthTemplate } from "@/components/templates/auth-template";
 import { PageTemplate } from "@/components/templates/page-template";
 import { setTestEnv } from "../helpers/env";
-import { RedirectSignal } from "../helpers/next";
+import { NotFoundSignal, RedirectSignal } from "../helpers/next";
 
 const mocks = vi.hoisted(() => ({
   requireAuth: vi.fn(),
@@ -32,6 +33,9 @@ const mocks = vi.hoisted(() => ({
   listRuleAccounts: vi.fn(),
   listPasskeys: vi.fn(),
   countOtherSessions: vi.fn(),
+  listEntryAccounts: vi.fn(),
+  getAccountOverview: vi.fn(),
+  listHistory: vi.fn(),
   allowedEmails: vi.fn(),
   users: vi.fn(),
   nonce: { current: null as string | null },
@@ -85,6 +89,12 @@ vi.mock("@/lib/rules/queries", () => ({
   listRuleAccounts: mocks.listRuleAccounts,
 }));
 vi.mock("@/lib/tags/queries", () => ({ listTags: mocks.listTags }));
+vi.mock("@/actions/transactions", () => ({}));
+vi.mock("@/lib/transactions/queries", () => ({
+  listEntryAccounts: mocks.listEntryAccounts,
+  getAccountOverview: mocks.getAccountOverview,
+  listHistory: mocks.listHistory,
+}));
 
 const session = { user: { id: "u1", email: "a@x.fr", name: null, role: "USER" as const } };
 
@@ -101,6 +111,8 @@ beforeEach(() => {
   mocks.listReceivedRequests.mockResolvedValue([]);
   mocks.countReceivedRequests.mockResolvedValue(0);
   mocks.listTags.mockResolvedValue([]);
+  mocks.listEntryAccounts.mockResolvedValue([]);
+  mocks.listHistory.mockResolvedValue({ rows: [], hasMore: false });
   mocks.listRules.mockResolvedValue([]);
   mocks.listRuleAccounts.mockResolvedValue([]);
   mocks.listPasskeys.mockResolvedValue([]);
@@ -113,7 +125,12 @@ describe("gabarits", () => {
   test("structurent les pages protégées, publiques et leur en-tête", () => {
     render(
       <>
-        <AppShell isAdmin={false} email="a@x.fr" pendingRequestCount={0}>
+        <AppShell
+          isAdmin={false}
+          email="a@x.fr"
+          pendingRequestCount={0}
+          entry={{ accounts: [], today: "2026-03-10" }}
+        >
           <PageTemplate title="Titre" description="Intro">
             contenu
           </PageTemplate>
@@ -382,5 +399,87 @@ describe("mise en page racine", () => {
       { media: "(prefers-color-scheme: light)", color: "#f5f8fc" },
       { media: "(prefers-color-scheme: dark)", color: "#06090d" },
     ]);
+  });
+});
+
+describe("historique d'un compte", () => {
+  const overview = {
+    id: "c1",
+    name: "Courant",
+    type: "CHECKING",
+    isActive: true,
+    balance: -1250,
+    initialBalance: 0,
+    initialBalanceDate: new Date("2026-01-01T00:00:00Z"),
+    pendingCount: 2,
+    tagChoices: [],
+    usedTags: [],
+  };
+
+  beforeEach(() => {
+    mocks.listAccountSummaries.mockResolvedValue([
+      { id: "c1", scope: "PRO", isOwner: true, joint: null, pendingRequest: null },
+    ]);
+  });
+
+  /** Rend la page du compte désigné par l'adresse. */
+  const renderAccount = async (accountId = "c1") =>
+    render(await AccountHistoryPage({ params: Promise.resolve({ accountId }) }));
+
+  test("affiche le solde, les saisies en attente et propose une saisie", async () => {
+    mocks.getAccountOverview.mockResolvedValue(overview);
+
+    await renderAccount();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Courant" })).toBeInTheDocument();
+    expect(screen.getByText("Compte courant · Périmètre professionnel")).toBeInTheDocument();
+    expect(screen.getByText(/-12,50/)).toHaveClass("text-destructive");
+    expect(screen.getByText(/2\sopérations en attente de relevé/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nouvelle opération" })).toBeInTheDocument();
+    expect(mocks.getAccountOverview).toHaveBeenCalledWith("u1", "c1");
+    expect(mocks.listHistory).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ accountId: "c1", status: "all", search: "", limit: 50 }),
+    );
+  });
+
+  test("consulte seulement un compte archivé", async () => {
+    mocks.getAccountOverview.mockResolvedValue({
+      ...overview,
+      isActive: false,
+      balance: 100,
+      pendingCount: 0,
+    });
+
+    await renderAccount();
+
+    expect(screen.getByText(/Ce compte est archivé/)).toBeInTheDocument();
+    expect(screen.getByText("Aucune opération en attente de relevé.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nouvelle opération" })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ["un identifiant mal formé", "../x", overview, { rows: [], hasMore: false }],
+    ["un compte inaccessible", "c1", null, { rows: [], hasMore: false }],
+    ["un accès retiré pendant la lecture", "c1", overview, null],
+  ])("répond « introuvable » pour %s", async (_case, accountId, account, history) => {
+    mocks.getAccountOverview.mockResolvedValue(account);
+    mocks.listHistory.mockResolvedValue(history);
+
+    await expect(renderAccount(accountId)).rejects.toBeInstanceOf(NotFoundSignal);
+  });
+
+  test("répond « introuvable » si le compte quitte la liste pendant la lecture", async () => {
+    mocks.getAccountOverview.mockResolvedValue(overview);
+    mocks.listAccountSummaries.mockResolvedValue([]);
+
+    await expect(renderAccount()).rejects.toBeInstanceOf(NotFoundSignal);
+  });
+
+  test("exige une session", async () => {
+    mocks.requireAuth.mockRejectedValue(new RedirectSignal("/login"));
+
+    await expect(renderAccount()).rejects.toEqual(new RedirectSignal("/login"));
+    expect(mocks.getAccountOverview).not.toHaveBeenCalled();
   });
 });

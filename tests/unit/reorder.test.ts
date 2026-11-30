@@ -3,6 +3,7 @@ import {
   clampOffset,
   dropIndex,
   edgeScrollStep,
+  MAX_SCROLL_STEP_PX,
   moveToIndex,
   rowShift,
   SCROLL_STEP_PX,
@@ -85,8 +86,13 @@ describe("rowShift", () => {
 
 describe("edgeScrollStep", () => {
   test.each([
-    ["vers le haut, près du haut", 40, 300, -SCROLL_STEP_PX],
-    ["vers le bas, près du bas", 700, 400, SCROLL_STEP_PX],
+    ["à peine dans la zone du haut", 95, 300, -SCROLL_STEP_PX],
+    ["à peine dans la zone du bas", 657, 400, SCROLL_STEP_PX],
+    ["à mi-zone du haut", 48, 300, -20],
+    ["à mi-zone du bas", 728, 400, 20],
+    ["contre le bord haut", 0, 300, -MAX_SCROLL_STEP_PX],
+    ["contre le bord bas", 800, 400, MAX_SCROLL_STEP_PX],
+    ["au-delà de l'écran", -50, 300, -MAX_SCROLL_STEP_PX],
     ["au milieu de l'écran", 400, 300, 0],
     ["saisie près du haut, sans bouger", 40, 40, 0],
     ["saisie près du bas, sans bouger", 700, 700, 0],

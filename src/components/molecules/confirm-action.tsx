@@ -22,6 +22,8 @@ export interface ConfirmationSettings {
   confirmVariant?: ButtonVariant;
   /** Texte du bouton qui renonce à l'action. */
   cancelLabel?: string;
+  /** Choix à faire avant de confirmer ; ses champs sont envoyés avec les autres. */
+  choices?: ReactNode;
 }
 
 /** Confirmation d'une suppression, avec le titre de son écran. */
@@ -47,6 +49,7 @@ export function ConfirmForm({
   confirmLabel,
   confirmVariant = "default",
   cancelLabel = "Annuler",
+  choices,
   onDone,
 }: ConfirmationSettings & { onDone: () => void }) {
   const notifyingAction = useNotifyingAction(action, onDone);
@@ -58,6 +61,7 @@ export function ConfirmForm({
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       <p className="text-sm">{warning}</p>
+      {choices}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="lg" variant={confirmVariant} disabled={isPending}>
           {confirmLabel}

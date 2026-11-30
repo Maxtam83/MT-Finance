@@ -225,8 +225,19 @@ docs/                   documentation de mise en production
 | Solde initial | En euros, négatif possible. Obligatoire pour les comptes courant, professionnel et d'épargne. Enregistré en centimes, jusqu'à 21 474 836,47 € |
 | Date de départ | Entre 1970 et aujourd'hui |
 
-- **Identifiant :** affiché sur chaque compte, avec un bouton de copie. C'est une simple référence : le connaître ne donne aucun accès, et l'administrateur n'en fait rien.
-- **Droits :** seul le propriétaire modifie, archive ou supprime. La personne invitée d'un compte joint consulte le compte et peut le quitter.
+- **Identifiant :** copié depuis le menu du compte ; il n'est affiché que si le navigateur refuse la copie. C'est une simple référence : le connaître ne donne aucun accès, et l'administrateur n'en fait rien.
+- **Droits :** seul le propriétaire modifie, archive ou supprime le compte. La personne invitée d'un compte joint y gère les [opérations](#saisie-et-historique) et peut le quitter.
+- **Liste :** une ligne par compte, avec le nom, le type, « Personnel » ou « Joint » (le partage, et non le périmètre) et le solde actuel. Sur mobile, le type (en abrégé : « Courant », « Pro », « Crypto ») et le partage passent sous le nom, et le solde est centré en hauteur. Une demande envoyée est signalée « Demande en attente ».
+- **Historique :** toucher la ligne ouvre `/comptes/[id]`, qui rappelle aussi le périmètre, la personne avec qui le compte est partagé et le référent des tags.
+- **Menu « … » :** il ne propose que ce qui est possible.
+
+| Situation | Actions |
+|---|---|
+| Propriétaire | Modifier les informations, copier l'identifiant, transformer en compte joint, archiver, supprimer |
+| Demande en attente | « Transformer » devient « Annuler la demande de partage » |
+| Compte joint, propriétaire | « Transformer » devient « Arrêter le partage » ; la suppression est grisée |
+| Compte joint, membre | Copier l'identifiant, quitter le compte joint |
+| Compte archivé | « Archiver » devient « Réactiver » ; pas de partage |
 - **Archivage :** le compte passe à `isActive = false`, sans rien effacer, et peut être réactivé. Les demandes de partage en attente sont annulées. **Les futurs calculs devront ignorer les comptes archivés.**
 - **Suppression définitive :** la personne saisit le nom du compte. Elle est refusée tant que le compte est partagé : le propriétaire arrête d'abord le partage. Elle efface aussi les transactions, les positions, les valorisations, les demandes de partage et les règles visant ce compte.
 
@@ -266,9 +277,52 @@ Dans la liste, une règle affiche son mot-clé, puis son effet : tag, nouveau li
 
 Les libellés et les mots-clés étant chiffrés, la base ne peut pas les chercher : le serveur déchiffre et compare les transactions par lots de 500.
 
-> **Convention à respecter aux prochains lots.** Tant que `isManualEdit` vaut `false`, le tag et le libellé de substitution d'une transaction viennent uniquement des règles, qui peuvent les réécrire. La saisie manuelle et l'import devront :
-> - passer `isManualEdit` à `true` dès qu'une personne choisit elle-même un tag ou un libellé ;
-> - catégoriser les nouvelles opérations avec `resolveOutcome` (`src/lib/rules/matching.ts`) et les seules règles du référent du compte.
+> **Convention du moteur.** Tant que `isManualEdit` vaut `false`, le tag et le libellé de substitution d'une opération viennent uniquement des règles, qui peuvent les réécrire. La saisie manuelle la respecte ; **l'import devra** :
+> - catégoriser les nouvelles opérations avec `findRuleOutcome` (`src/lib/rules/engine.ts`) et le référent du compte ;
+> - comparer chaque ligne à `importHash`, **opérations masquées comprises** (la contrainte d'unicité refuse sinon le doublon) ;
+> - rapprocher les saisies `MANUAL` au lieu de les dupliquer.
+
+## Saisie et historique
+
+### Saisir une opération
+
+| Appareil | Accès |
+|---|---|
+| Mobile | Bouton « + » en bas à droite, sur toutes les pages. Depuis un compte, il est choisi d'avance |
+| Ordinateur | « Nouvelle opération », sur le Dashboard et sur la page d'un compte |
+
+- Le montant se saisit positif : le type (Dépense, Revenu / Entrée, Virement interne) donne le signe.
+- La date vaut aujourd'hui et ne peut pas être future. Seuls les comptes actifs sont proposés.
+- L'opération est créée en `MANUAL`, affichée « En attente relevé ».
+- **Sans tag choisi**, les règles du référent s'appliquent au libellé. **Avec un tag choisi**, l'opération est verrouillée (`isManualEdit`) et les règles ne la touchent pas.
+
+### Virement interne
+
+Avec un compte crédité, deux mouvements miroirs sont créés (`-X` et `+X`, type `INTERNAL_TRANSFER`), reliés par `transferId`. Sans lui, seul le débit est créé. **Les futurs totaux devront exclure ce type.**
+
+| Action sur un mouvement lié | Effet |
+|---|---|
+| Montant ou date | Reporté sur l'autre mouvement |
+| Tag ou libellé | Propre à chaque côté |
+| Passage en dépense ou revenu | Après accord, l'autre mouvement est retiré (masqué s'il vient d'un relevé) |
+| Suppression ou masquage | Les deux mouvements suivent |
+
+Tout ce qui touche l'autre mouvement exige un **accès en écriture aux deux comptes** (membre, compte non archivé). Si l'autre compte a été supprimé, le mouvement restant redevient indépendant.
+
+### Historique (`/comptes/[id]`)
+
+- **Solde actuel :** solde initial, plus les opérations `CONFIRMED`, `RECONCILED` et `MANUAL` datées à partir du jour de départ, hors opérations masquées. Une opération antérieure est signalée « hors solde ».
+- **Lignes :** libellé de substitution en titre et libellé d'origine en dessous, sinon le libellé d'origine seul.
+- **Recherche et filtres :** dates, tag, statut (Toutes, Saisies manuelles non rapprochées, Virements internes, Masquées) et texte. La recherche s'exécute sur le serveur après déchiffrement, sans tenir compte des majuscules ni des accents. Elle passe par une Server Action : **le texte cherché n'apparaît jamais dans l'adresse**.
+- Les lignes s'affichent par 50, jusqu'à 5 000.
+- Un compte archivé se consulte sans pouvoir être modifié.
+
+### Modifier, supprimer
+
+- Modifiables : montant, date, type, libellé de substitution et tag. **Le libellé d'origine (`rawLabel`) n'est jamais réécrit.**
+- Changer le tag ou le libellé verrouille l'opération. Changer le montant, la date ou le type ne la verrouille pas.
+- Une opération modifiée entretemps (autre membre, règle) refuse l'enregistrement : il faut la rouvrir.
+- Une opération importée (`importHash`) peut être **masquée** (`hiddenAt`) : hors solde et hors historique, restaurable par le filtre « Masquées », et jamais recréée par un nouvel import. La restauration lui réapplique les règles si elle n'est pas verrouillée. Elle peut aussi être supprimée définitivement.
 
 ## Interface
 
@@ -311,7 +365,16 @@ En dessous de 768 px, les lignes des règles et des tags n'ont plus de boutons (
 - **Mode déplacement :** la ligne maintenue suit aussitôt le doigt, et la page défile près des bords. Ensuite, chaque ligne a une poignée ; le reste de la ligne continue de faire défiler la page. Le nouveau rang est enregistré au lâcher.
 - **Barre du mode :** elle remplace la navigation, avec **Monter**, **Descendre** (pour la règle touchée) et **Terminé**. Le « retour » du téléphone quitte aussi le mode.
 - **Sans geste :** l'écran de modification contient le bouton de suppression. Un bouton « Réorganiser les règles », réservé au clavier et aux lecteurs d'écran, ouvre le mode déplacement.
-- À partir de 768 px, rien ne change : les boutons restent à droite de chaque ligne.
+- À partir de 768 px, les boutons restent à droite de chaque ligne : cliquer sur une ligne n'ouvre rien et glisser ne supprime pas.
+
+#### Déplacer une règle sur ordinateur
+
+- **Maintenir le clic** (0,45 s) sur une règle, hors de ses boutons, ouvre le même mode déplacement : la règle suit la souris.
+- La molette fonctionne pendant le glissement. Près du haut ou du bas de la fenêtre, la page défile seule, **d'autant plus vite que le pointeur est près du bord** (sur mobile aussi).
+- Chaque règle a ensuite une poignée à la place de ses boutons. La barre flotte en bas, au centre. **Échap** ou **Terminé** quitte le mode.
+- Les flèches de chaque ligne déplacent toujours d'un rang, notamment au clavier.
+
+Les opérations d'un compte suivent les mêmes gestes (toucher, glisser), sans déplacement. Le bouton « + » de saisie s'efface pendant le déplacement des règles.
 
 Les gestes sont écrits sans bibliothèque (`hooks/use-row-gestures.ts`, `hooks/use-drag-reorder.ts`, calculs dans `lib/reorder.ts`) et reposent sur les « Pointer Events ». Le défilement vertical reste géré par le navigateur.
 
@@ -455,6 +518,17 @@ Un compte joint utilise les tags d'une seule personne, le **référent** (`Accou
 | Injection par le mot-clé ou la couleur | Le mot-clé est cherché comme un texte, jamais comme une expression régulière ; la couleur doit être un code `#rrggbb` |
 | Lire les libellés ou les règles dans la base | Noms de comptes, mots-clés et libellés chiffrés ; deux libellés identiques donnent des valeurs différentes |
 
+### Opérations
+
+| Risque | Protection |
+|---|---|
+| Lire ou écrire les opérations d'un compte dont on n'est pas membre | Chaque action appelle `requireAuth()` ; l'appartenance est filtrée à la lecture et répétée dans chaque écriture. Un compte inexistant et celui d'autrui répondent « introuvable » |
+| Par un virement partagé, modifier ou supprimer un mouvement sur le compte privé de l'autre personne | Montant, date, type et suppression exigent l'accès aux deux comptes ; son nom n'est pas affiché sans accès |
+| Découvrir tous les tags privés du référent d'un compte joint | L'autre membre ne choisit que parmi les tags déjà présents sur le compte, et le serveur le vérifie |
+| Texte recherché conservé dans des journaux ou l'historique du navigateur | Recherche envoyée en POST, jamais dans l'adresse ; le titre de l'onglet ne reprend pas le nom du compte |
+| Falsifier le libellé bancaire | Aucune action n'écrit `rawLabel` après la création |
+| Écraser le changement d'une autre personne | L'écriture exige la version affichée |
+
 ### Limite de débit
 
 En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 demandes de connexion par 10 secondes et par adresse IP). Les compteurs sont enregistrés en base (table `RateLimit`) : ils sont **communs à toutes les instances** du serveur.
@@ -484,7 +558,9 @@ En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 dem
 |---|---|---|
 | La personne qui détient `ENCRYPTION_KEY` et l'accès à la base peut tout déchiffrer | Le serveur chiffre avec une clé unique ; y remédier demanderait de refondre le chiffrement | Limiter qui détient ces secrets ; des clés par utilisateur demanderaient une autre conception |
 | La personne invitée à un compte joint n'est pas notifiée par email | Choix actuel : aucun service d'envoi d'email | Pastille sur « Comptes » et alerte sur l'accueil ; prévenir la personne directement |
-| La saisie ou l'import à venir pourraient poser un tag privé sur un compte joint, ou être écrasés par une règle | Ces écritures n'existent pas encore | **Aux prochains lots :** respecter la [convention du moteur de règles](#moteur-de-règles-regles-tags-onglet-règles) et refuser tout tag qui n'appartient pas au référent |
+| L'import à venir pourrait poser un tag privé sur un compte joint, ou recréer une opération masquée | Il n'existe pas encore | Respecter la [convention du moteur de règles](#moteur-de-règles-regles-tags-onglet-règles) et passer par `isTagAllowed` (`src/lib/transactions/access.ts`) |
+| Sur un compte joint, chaque membre peut modifier ou supprimer toutes les opérations, sans trace de l'auteur | Choix retenu : droits égaux ; le schéma n'enregistre pas l'auteur | N'inviter que des personnes de confiance. Un journal des modifications permettrait de savoir qui a fait quoi |
+| La recherche déchiffre l'historique d'un compte jusqu'à trouver assez de lignes | La base ne peut pas chercher dans un texte chiffré | À mesurer après l'import ; au besoin, imposer une plage de dates |
 | Au changement de référent (activation ou fin d'un compte joint), les libellés de substitution posés par les règles de l'ancien référent restent visibles par l'autre personne | Seuls les tags sont détachés à ces moments | Ne rien écrire de privé dans un libellé d'un compte partagé. **À traiter :** recalculer alors les transactions non corrigées avec les règles du nouveau référent |
 | Les montants, les dates, les types de compte et les noms des tags sont en clair dans la base | Choix du schéma : les calculs et les tris en ont besoin | Limiter l'accès à la base ; ne rien écrire de sensible dans un nom de tag |
 | Une règle très large sur un long historique peut dépasser la durée permise à une fonction Vercel | Chaque transaction doit être déchiffrée, et chaque nouveau libellé rechiffré | Réenregistrer la règle termine le travail sans risque. À mesurer avec l'import ; au besoin, traiter le recalcul en tâche de fond |

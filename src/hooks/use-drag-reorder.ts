@@ -86,6 +86,12 @@ export function useDragReorder(onMove: (id: string, rank: number) => void) {
   const isDragging = drag !== null;
   useEffect(() => {
     if (!isDragging) return;
+    /** La molette fait défiler sans bouger la souris : la place visée est recalculée. */
+    function followScroll() {
+      const current = session.current;
+      if (current) update(current.pointerY);
+    }
+    window.addEventListener("scroll", followScroll, { passive: true });
     // Doigt immobile près d'un bord : la page continue de défiler, image par image.
     let frame = requestAnimationFrame(function scrollNearEdge() {
       const current = session.current;
@@ -98,7 +104,10 @@ export function useDragReorder(onMove: (id: string, rank: number) => void) {
       }
       frame = requestAnimationFrame(scrollNearEdge);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      window.removeEventListener("scroll", followScroll);
+      cancelAnimationFrame(frame);
+    };
   }, [isDragging, update]);
 
   return { listRef, drag, start, update, finish, cancel };
