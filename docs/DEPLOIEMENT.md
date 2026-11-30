@@ -191,6 +191,8 @@ Faites-le dans cet ordre :
 3. `npm run db:deploy:turso`
 4. Poussez le code sur `main`.
 
+> **Lot 4 :** la migration `import_transfer_rules` ajoute les colonnes `isTransfer` (règles) et `isTypeLocked` (opérations), à `false` par défaut. Elle n'efface rien et reste compatible avec l'ancien code. Appliquez-la **avant** de pousser sur `main`, sinon les pages Comptes, Règles et Import échoueront. Ce lot porte aussi la taille admise par les Server Actions à 2 Mo : aucune variable d'environnement n'est à ajouter. Après la mise en ligne, essayez un premier import sur une courte période : sa durée sur Vercel et Turso n'a pas été mesurée.
+
 > **Lot 3 :** la migration `transaction_transfers_hidden` ajoute les colonnes `transferId` et `hiddenAt`. Elle n'efface rien et reste compatible avec l'ancien code. Appliquez-la **avant** de pousser sur `main`, sinon les pages échoueront. Une prévisualisation Vercel reliée à la même base en a aussi besoin.
 
 Entre les étapes 3 et 4, l'ancien code tourne sur le nouveau schéma. Une migration doit donc rester compatible avec lui. Pour supprimer ou renommer une colonne, procédez en deux livraisons : ajoutez d'abord la nouvelle forme et déployez le code qui l'utilise, puis supprimez l'ancienne.

@@ -45,3 +45,8 @@ export function todayIsoDay(now: Date = new Date()): string {
 export function formatDate(date: Date): string {
   return DATE_FORMAT.format(date);
 }
+
+/** Comme `formatDate`, pour un jour au format AAAA-MM-JJ. */
+export function formatDay(day: string): string {
+  return formatDate(new Date(`${day}T00:00:00Z`));
+}

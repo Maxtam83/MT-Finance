@@ -6,7 +6,8 @@ import { RULE_ORDER, ruleAccountsFilter } from "@/lib/rules/scope";
 
 /**
  * `inactive` : vise un compte joint dont une autre personne est le référent.
- * `empty` : a perdu son tag et n'a pas de libellé. `unreadable` : non déchiffrable.
+ * `empty` : n'a plus aucune action (tag supprimé, par exemple).
+ * `unreadable` : non déchiffrable.
  */
 export type RuleStatus = "active" | "inactive" | "empty" | "unreadable";
 
@@ -18,6 +19,7 @@ export interface RuleSummary {
   /** Absent pour une règle globale, ou si le compte n'est plus accessible. */
   accountName: string | null;
   tag: { id: string; name: string; color: string } | null;
+  isTransfer: boolean;
   status: RuleStatus;
 }
 
@@ -56,6 +58,7 @@ export async function listRules(userId: string): Promise<RuleSummary[]> {
         pattern: true,
         replacementLabel: true,
         accountId: true,
+        isTransfer: true,
         tag: { select: { id: true, name: true, color: true } },
         account: {
           // Le nom n'est déchiffré que si la personne est membre du compte.
@@ -76,7 +79,8 @@ export async function listRules(userId: string): Promise<RuleSummary[]> {
     const status = (): RuleStatus => {
       if (pattern === null) return "unreadable";
       if (accountId !== null && !usableIds.has(accountId)) return "inactive";
-      return tag === null && replacementLabel === null ? "empty" : "active";
+      const hasAction = tag !== null || replacementLabel !== null || stored.isTransfer;
+      return hasAction ? "active" : "empty";
     };
 
     return {
@@ -86,6 +90,7 @@ export async function listRules(userId: string): Promise<RuleSummary[]> {
       accountId,
       accountName: account && account.members.length > 0 ? readAccountName(account.name) : null,
       tag,
+      isTransfer: stored.isTransfer,
       status: status(),
     };
   });

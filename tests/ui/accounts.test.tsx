@@ -416,8 +416,9 @@ describe("création d'un compte", () => {
     const date = screen.getByLabelText("Date de départ");
     expect(date).toHaveValue(TODAY);
     expect(date).toHaveAttribute("max", TODAY);
-    // Le clavier décimal d'un iPhone ne permettrait pas de saisir un découvert.
-    expect(screen.getByLabelText("Solde initial en euros")).not.toHaveAttribute("inputmode");
+    // Clavier numérique ; le bouton remplace le signe moins qu'il n'a pas sur iPhone.
+    expect(screen.getByLabelText("Solde initial en euros")).toHaveAttribute("inputmode", "decimal");
+    expect(screen.getByRole("button", { name: "Montant négatif" })).toBeInTheDocument();
   });
 });
 

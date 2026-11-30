@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createTransaction } from "@/actions/transactions";
 import { Button } from "@/components/atoms/button";
 import { FormMessage } from "@/components/atoms/form-message";
+import { AmountField } from "@/components/molecules/amount-field";
 import { FormField } from "@/components/molecules/form-field";
 import { SelectField } from "@/components/molecules/select-field";
 import { TypeChoice } from "@/components/molecules/type-choice";
@@ -42,13 +43,11 @@ export function TransactionForm({
   return (
     <form {...formProps} className="flex w-full flex-col gap-4">
       <TypeChoice value={type} onChange={setType} />
-      <FormField
+      <AmountField
         id="entry-amount"
         name="amount"
         label="Montant en euros"
         placeholder="Ex. : 12,50"
-        inputMode="decimal"
-        maxLength={20}
         required
       />
       <FormField

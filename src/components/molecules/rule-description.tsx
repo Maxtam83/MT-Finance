@@ -1,4 +1,4 @@
-import { CaseSensitive, Info, Wallet } from "lucide-react";
+import { ArrowLeftRight, CaseSensitive, Info, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { ColorDot } from "@/components/atoms/color-dot";
 import type { RuleStatus, RuleSummary } from "@/lib/rules/queries";
@@ -6,7 +6,7 @@ import type { RuleStatus, RuleSummary } from "@/lib/rules/queries";
 /** Explication affichée quand une règle n'agit pas. */
 const STATUS_NOTES: Record<Exclude<RuleStatus, "active">, string> = {
   inactive: "Inactive : sur ce compte joint, seules les règles du référent s'appliquent.",
-  empty: "Sans effet : ajoutez un tag ou un libellé, ou supprimez cette règle.",
+  empty: "Sans effet : ajoutez un tag, un libellé ou le virement interne, ou supprimez cette règle.",
   unreadable: "Illisible : son mot-clé ne peut plus être déchiffré.",
 };
 
@@ -38,8 +38,8 @@ function RuleDetail({
  * seul style. Le compte n'est indiqué que si la règle en vise un.
  */
 export function RuleDescription({ rule }: { rule: RuleSummary }) {
-  const { pattern, replacementLabel, accountId, accountName, tag, status } = rule;
-  const hasDetails = tag !== null || replacementLabel !== null || accountId !== null;
+  const { pattern, replacementLabel, accountId, accountName, tag, isTransfer, status } = rule;
+  const hasDetails = tag !== null || replacementLabel !== null || isTransfer || accountId !== null;
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -68,6 +68,14 @@ export function RuleDescription({ rule }: { rule: RuleSummary }) {
               {replacementLabel}
             </RuleDetail>
           )}
+          {isTransfer ? (
+            <RuleDetail
+              icon={<ArrowLeftRight aria-hidden className="size-3.5 shrink-0" />}
+              label="Type"
+            >
+              Virement interne
+            </RuleDetail>
+          ) : null}
           {accountId === null ? null : (
             <RuleDetail icon={<Wallet aria-hidden className="size-3.5 shrink-0" />} label="Compte">
               {accountName ?? "Compte non accessible"}

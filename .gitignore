@@ -30,6 +30,8 @@ next-env.d.ts
 # Relevés bancaires et exports financiers
 /data/
 *.csv
+*.tsv
+*.pdf
 *.ofx
 *.qfx
 *.qif

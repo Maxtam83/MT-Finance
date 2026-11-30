@@ -27,10 +27,13 @@ export const ruleFormSchema = z
       emptyAsNull,
       singleLineText(RULE_LABEL_MAX_LENGTH, "Indiquez un libellé.").nullable(),
     ),
+    // Une case cochée envoie « on » ; décochée, elle n'envoie rien.
+    isTransfer: z.preprocess((value) => value === "on", z.boolean()),
   })
   .refine(
-    ({ tagId, replacementLabel }) => tagId !== null || replacementLabel !== null,
-    "Choisissez un tag, un libellé de substitution, ou les deux.",
+    ({ tagId, replacementLabel, isTransfer }) =>
+      tagId !== null || replacementLabel !== null || isTransfer,
+    "Choisissez au moins une action : un tag, un libellé de substitution ou le virement interne.",
   );
 
 export type RuleInput = z.infer<typeof ruleFormSchema>;

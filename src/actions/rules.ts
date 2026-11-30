@@ -29,6 +29,7 @@ function readRuleFields(formData: FormData) {
     accountId: formData.get("accountId"),
     tagId: formData.get("tagId"),
     replacementLabel: formData.get("replacementLabel"),
+    isTransfer: formData.get("isTransfer"),
   };
 }
 

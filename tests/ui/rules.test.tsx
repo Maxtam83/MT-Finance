@@ -26,6 +26,7 @@ const rule: RuleSummary = {
   accountId: null,
   accountName: null,
   tag: { id: "t1", name: "Alimentation", color: "#00aa00" },
+  isTransfer: false,
   status: "active",
 };
 
@@ -115,8 +116,16 @@ describe("liste des règles", () => {
 
     expect(lines(container)).toEqual([
       "Mot-clé : carrefour",
-      "Sans effet : ajoutez un tag ou un libellé, ou supprimez cette règle.",
+      "Sans effet : ajoutez un tag, un libellé ou le virement interne, ou supprimez cette règle.",
     ]);
+  });
+
+  test("annonce un virement interne parmi les effets de la règle", () => {
+    const { container } = render(
+      <RuleDescription rule={{ ...rule, tag: null, replacementLabel: null, isTransfer: true }} />,
+    );
+
+    expect(lines(container)).toEqual(["Mot-clé : carrefour", "Type : Virement interne"]);
   });
 
   test.each([
@@ -169,6 +178,32 @@ describe("création d'une règle", () => {
       replacementLabel: "Trajet",
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  test("propose de marquer les opérations reconnues comme virements internes", async () => {
+    mocks.createRule.mockResolvedValue(done("Règle enregistrée."));
+    const user = userEvent.setup();
+    renderPanel([]);
+
+    await user.click(screen.getByRole("button", { name: "Nouvelle règle" }));
+    await user.type(screen.getByLabelText("Mot-clé détecté dans le libellé bancaire"), "FR76 0000");
+    const transfer = screen.getByRole("checkbox", { name: "Virement interne" });
+    expect(transfer).not.toBeChecked();
+    expect(transfer).toHaveAccessibleDescription(/Un IBAN fait un mot-clé précis/);
+    await user.click(transfer);
+    await user.click(screen.getByRole("button", { name: "Créer la règle" }));
+
+    await waitFor(() => expect(mocks.createRule).toHaveBeenCalled());
+    expect(sentFields(mocks.createRule).isTransfer).toBe("on");
+  });
+
+  test("reprend la case d'une règle qui marque déjà les virements", async () => {
+    const user = userEvent.setup();
+    renderPanel([{ ...rule, isTransfer: true }]);
+
+    await user.click(screen.getByRole("button", { name: "Modifier la règle 1" }));
+
+    expect(screen.getByRole("checkbox", { name: "Virement interne" })).toBeChecked();
   });
 
   test("signale les comptes joints et archivés dans la liste", async () => {
