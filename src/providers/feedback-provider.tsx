@@ -36,6 +36,11 @@ export function FeedbackProvider({ children }: Readonly<{ children: ReactNode }>
   );
 }
 
+/** Affiche une confirmation au niveau de la page, hors de toute action de formulaire. */
+export function useNotify(): (message: string) => void {
+  return useContext(NotifyContext);
+}
+
 export type FormServerAction = (previous: ActionState, formData: FormData) => Promise<ActionState>;
 
 /**

@@ -416,6 +416,12 @@ describe("historique d'un compte", () => {
     usedTags: [],
   };
 
+  beforeEach(() => {
+    mocks.listAccountSummaries.mockResolvedValue([
+      { id: "c1", scope: "PRO", isOwner: true, joint: null, pendingRequest: null },
+    ]);
+  });
+
   /** Rend la page du compte désigné par l'adresse. */
   const renderAccount = async (accountId = "c1") =>
     render(await AccountHistoryPage({ params: Promise.resolve({ accountId }) }));
@@ -426,6 +432,7 @@ describe("historique d'un compte", () => {
     await renderAccount();
 
     expect(screen.getByRole("heading", { level: 1, name: "Courant" })).toBeInTheDocument();
+    expect(screen.getByText("Compte courant · Périmètre professionnel")).toBeInTheDocument();
     expect(screen.getByText(/-12,50/)).toHaveClass("text-destructive");
     expect(screen.getByText(/2\sopérations en attente de relevé/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Nouvelle opération" })).toBeInTheDocument();
@@ -460,6 +467,13 @@ describe("historique d'un compte", () => {
     mocks.listHistory.mockResolvedValue(history);
 
     await expect(renderAccount(accountId)).rejects.toBeInstanceOf(NotFoundSignal);
+  });
+
+  test("répond « introuvable » si le compte quitte la liste pendant la lecture", async () => {
+    mocks.getAccountOverview.mockResolvedValue(overview);
+    mocks.listAccountSummaries.mockResolvedValue([]);
+
+    await expect(renderAccount()).rejects.toBeInstanceOf(NotFoundSignal);
   });
 
   test("exige une session", async () => {

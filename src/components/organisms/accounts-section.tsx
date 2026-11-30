@@ -1,17 +1,17 @@
 import { EmptyState } from "@/components/molecules/empty-state";
 import { SectionTitle } from "@/components/molecules/section-title";
-import { AccountCard } from "@/components/organisms/account-card";
+import { AccountRow } from "@/components/organisms/account-row";
 import { CreateAccountButton } from "@/components/organisms/create-account-button";
 import type { AccountSummary } from "@/lib/joint-accounts/queries";
 
-/** Grille de cartes de comptes. */
-function AccountGrid({ accounts, today }: { accounts: readonly AccountSummary[]; today: string }) {
+/** Liste de comptes, une ligne chacun. */
+function AccountList({ accounts, today }: { accounts: readonly AccountSummary[]; today: string }) {
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <ul className="glass divide-y divide-glass-border overflow-hidden rounded-3xl">
       {accounts.map((account) => (
-        <AccountCard key={account.id} account={account} today={today} />
+        <AccountRow key={account.id} account={account} today={today} />
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -33,7 +33,7 @@ export function AccountsSection({
         <CreateAccountButton today={today} />
       </div>
       {active.length > 0 ? (
-        <AccountGrid accounts={active} today={today} />
+        <AccountList accounts={active} today={today} />
       ) : (
         <EmptyState
           message={
@@ -51,7 +51,7 @@ export function AccountsSection({
           <p className="mt-2 mb-4 text-sm text-muted-foreground">
             Ils sont masqués des calculs. Leur historique est conservé.
           </p>
-          <AccountGrid accounts={archived} today={today} />
+          <AccountList accounts={archived} today={today} />
         </details>
       ) : null}
     </section>

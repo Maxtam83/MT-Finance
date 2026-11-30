@@ -26,6 +26,7 @@ const service = await import("@/lib/transactions/service");
 const { reapplyRules } = await import("@/lib/rules/engine");
 const { listTags } = await import("@/lib/tags/queries");
 const { todayIsoDay } = await import("@/lib/format");
+const { listAccountSummaries } = await import("@/lib/joint-accounts/queries");
 
 type Who = "alice" | "mallory";
 let people: Record<Who, Person>;
@@ -828,6 +829,18 @@ describe("solde et en-tête", () => {
     });
     const page = await actions.searchHistory(filters());
     expect(page?.rows.map((row) => row.isCounted)).toEqual([true, true, true, false]);
+  });
+
+  test("figure aussi dans la liste des comptes, pour ses seuls membres", async () => {
+    await create({ amount: "2" });
+
+    const mine = await listAccountSummaries(people.alice.id);
+
+    expect(mine.find((account) => account.id === "perso")?.balance).toBe(9800);
+    expect(mine.find((account) => account.id === "livret")?.balance).toBe(10_000);
+    expect((await listAccountSummaries(people.mallory.id)).map((account) => account.id)).toEqual([
+      "chez-mallory",
+    ]);
   });
 
   test("vaut le solde initial sans opération", async () => {

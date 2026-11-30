@@ -134,7 +134,7 @@ https://<domaine>/api/auth/callback/google
 - [ ] Sur un vrai téléphone (Android et iPhone), dans **Règles & Tags** : toucher une règle l'ouvre ; la maintenir permet de la déplacer sans faire défiler la page, ouvrir un menu ni sélectionner du texte ; la glisser vers la gauche découvre « Supprimer » ; le défilement vertical reste fluide. **Pas encore essayé.**
 - [ ] Après un déplacement de règle, le nouvel ordre est conservé après rechargement.
 - [ ] Un compte peut être créé, modifié, archivé, réactivé puis supprimé après saisie de son nom ; la suppression est refusée tant qu'il est partagé.
-- [ ] Le bouton de copie de l'identifiant d'un compte fonctionne en HTTPS, sur ordinateur et sur mobile.
+- [ ] Dans **Comptes**, le menu « … » s'ouvre sur ordinateur et sur mobile, et « Copier l'identifiant » fonctionne en HTTPS.
 - [ ] Un tag et une règle peuvent être créés, modifiés et supprimés dans **Règles & Tags**.
 - [ ] Une règle enregistrée annonce le nombre de transactions mises à jour. Sur un long historique, elle se termine avant la limite de durée de Vercel (**à vérifier quand l'import existera**).
 - [ ] Une dépense, un revenu et un virement entre deux comptes se saisissent ; les deux soldes sont justes.

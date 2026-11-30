@@ -3,7 +3,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AccessManagementCard } from "@/components/organisms/access-management-card";
-import { AccountCard } from "@/components/organisms/account-card";
 import { AccountIdentityCard } from "@/components/organisms/account-identity-card";
 import { AccountsSection } from "@/components/organisms/accounts-section";
 import { AppSidebar } from "@/components/organisms/app-sidebar";
@@ -68,6 +67,7 @@ const account: AccountSummary = {
   isActive: true,
   initialBalance: 123456,
   initialBalanceDate: new Date("2026-01-01T00:00:00Z"),
+  balance: 0,
   isOwner: true,
   joint: null,
   pendingRequest: null,
@@ -159,63 +159,7 @@ describe("demande de compte joint", () => {
   });
 });
 
-describe("cartes de compte", () => {
-  test("propose le partage au propriétaire d'un compte personnel", () => {
-    render(<AccountCard account={account} today={TODAY} />);
-
-    expect(
-      screen.getByRole("button", { name: "Transformer en compte joint" }),
-    ).toBeInTheDocument();
-  });
-
-  test("ne propose rien à qui n'est pas propriétaire", () => {
-    render(<AccountCard account={{ ...account, isOwner: false }} today={TODAY} />);
-
-    expect(screen.queryByText("Transformer en compte joint")).not.toBeInTheDocument();
-  });
-
-  test("montre une demande en attente et permet de l'annuler", () => {
-    render(
-      <AccountCard
-        today={TODAY}
-        account={{
-          ...account,
-          pendingRequest: { id: "r1", inviteeEmail: "b@x.fr", expiresAt: request.expiresAt },
-        }}
-      />,
-    );
-
-    expect(screen.getByText(/Demande envoyée à b@x.fr/)).toHaveTextContent("4 décembre 2026");
-    expect(screen.getByRole("button", { name: "Annuler la demande" })).toBeInTheDocument();
-    expect(screen.queryByText("Transformer en compte joint")).not.toBeInTheDocument();
-  });
-
-  test.each([
-    [true, "Arrêter le partage"],
-    [false, "Quitter le compte joint"],
-  ])("permet à chacun de mettre fin au partage (propriétaire : %s)", (isOwner, label) => {
-    render(
-      <AccountCard
-        today={TODAY}
-        account={{ ...account, isOwner, joint: { sharedWith: "b@x.fr", tagOwner: "Vous" } }}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
-  });
-
-  test("décrit un compte joint", () => {
-    render(
-      <AccountCard
-        today={TODAY}
-        account={{ ...account, joint: { sharedWith: "b@x.fr", tagOwner: "Vous" } }}
-      />,
-    );
-
-    expect(screen.getByText("Compte joint · Propriétaire")).toBeInTheDocument();
-    expect(screen.getByText("b@x.fr")).toBeInTheDocument();
-  });
-
+describe("liste des comptes", () => {
   test("liste les comptes ou explique leur absence", () => {
     const { rerender } = render(<AccountsSection accounts={[]} today={TODAY} />);
     expect(screen.getByText(/Aucun compte pour le moment/)).toBeInTheDocument();

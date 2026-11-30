@@ -11,7 +11,7 @@ import {
   toAccountContext,
 } from "@/lib/transactions/access";
 import type { AccountContext } from "@/lib/transactions/access";
-import { BALANCE_STATUSES } from "@/lib/transactions/constants";
+import { computeBalance, startOfDay } from "@/lib/transactions/balance";
 import type { HistoryFilters } from "@/lib/validations/transaction";
 
 /** Lignes déchiffrées à la fois pendant une recherche, pour borner la mémoire. */
@@ -105,11 +105,6 @@ export async function listEntryAccounts(userId: string): Promise<EntryAccount[]>
   );
 }
 
-/** Début du jour (minuit UTC) d'une date. */
-function startOfDay(date: Date): Date {
-  return new Date(`${date.toISOString().slice(0, 10)}T00:00:00Z`);
-}
-
 /** En-tête de l'historique d'un compte ; `null` si la personne n'en est pas membre. */
 export async function getAccountOverview(
   userId: string,
@@ -127,16 +122,8 @@ export async function getAccountOverview(
   if (!account) return null;
   const context = toAccountContext(account);
 
-  const [sum, pendingCount, tagChoices, usedTags] = await Promise.all([
-    prisma.transaction.aggregate({
-      where: {
-        accountId,
-        hiddenAt: null,
-        status: { in: BALANCE_STATUSES },
-        date: { gte: startOfDay(account.initialBalanceDate) },
-      },
-      _sum: { amount: true },
-    }),
+  const [balance, pendingCount, tagChoices, usedTags] = await Promise.all([
+    computeBalance(account),
     prisma.transaction.count({ where: { accountId, hiddenAt: null, status: "MANUAL" } }),
     listAllowedTags(userId, context),
     listTagOptions({ transactions: { some: { accountId } } }),
@@ -149,7 +136,7 @@ export async function getAccountOverview(
     type: account.type,
     initialBalance: account.initialBalance,
     initialBalanceDate: account.initialBalanceDate,
-    balance: account.initialBalance + (sum._sum.amount ?? 0),
+    balance,
     pendingCount,
     tagChoices,
     usedTags,

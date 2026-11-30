@@ -2,13 +2,15 @@ import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AccountSharingInfo } from "@/components/molecules/account-sharing-info";
 import { AccountBalanceCard } from "@/components/organisms/account-balance-card";
 import { NewTransactionButton } from "@/components/organisms/new-transaction";
 import { TransactionHistory } from "@/components/organisms/transaction-history";
 import { PageTemplate } from "@/components/templates/page-template";
-import { getAccountTypeLabel } from "@/lib/accounts/labels";
+import { getAccountScopeLabel, getAccountTypeLabel } from "@/lib/accounts/labels";
 import { requireAuth } from "@/lib/auth/guards";
 import { todayIsoDay } from "@/lib/format";
+import { listAccountSummaries } from "@/lib/joint-accounts/queries";
 import { HISTORY_PAGE_SIZE } from "@/lib/transactions/constants";
 import { getAccountOverview, listEntryAccounts, listHistory } from "@/lib/transactions/queries";
 import { idSchema } from "@/lib/validations/id";
@@ -29,7 +31,7 @@ export default async function AccountHistoryPage({
   // Un compte inexistant et celui d'une autre personne donnent la même réponse.
   const account = await getAccountOverview(user.id, accountId);
   if (!account) notFound();
-  const [history, entryAccounts] = await Promise.all([
+  const [history, entryAccounts, summaries] = await Promise.all([
     listHistory(user.id, {
       accountId,
       from: null,
@@ -40,13 +42,16 @@ export default async function AccountHistoryPage({
       limit: HISTORY_PAGE_SIZE,
     }),
     listEntryAccounts(user.id),
+    listAccountSummaries(user.id),
   ]);
+  const summary = summaries.find((candidate) => candidate.id === account.id);
   // L'accès a pu être retiré entre les deux lectures.
-  if (!history) notFound();
+  if (!history || !summary) notFound();
   const today = todayIsoDay();
+  const description = `${getAccountTypeLabel(account.type)} · Périmètre ${getAccountScopeLabel(summary.scope).toLowerCase()}`;
 
   return (
-    <PageTemplate title={account.name} description={getAccountTypeLabel(account.type)}>
+    <PageTemplate title={account.name} description={description}>
       <div className="flex flex-col gap-6">
         <Link
           href="/comptes"
@@ -56,6 +61,7 @@ export default async function AccountHistoryPage({
           Tous les comptes
         </Link>
         <AccountBalanceCard account={account} />
+        <AccountSharingInfo account={summary} />
         {account.isActive ? (
           <NewTransactionButton
             accounts={entryAccounts}

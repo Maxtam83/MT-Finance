@@ -225,9 +225,19 @@ docs/                   documentation de mise en production
 | Solde initial | En euros, négatif possible. Obligatoire pour les comptes courant, professionnel et d'épargne. Enregistré en centimes, jusqu'à 21 474 836,47 € |
 | Date de départ | Entre 1970 et aujourd'hui |
 
-- **Identifiant :** affiché sur chaque compte, avec un bouton de copie. C'est une simple référence : le connaître ne donne aucun accès, et l'administrateur n'en fait rien.
+- **Identifiant :** copié depuis le menu du compte ; il n'est affiché que si le navigateur refuse la copie. C'est une simple référence : le connaître ne donne aucun accès, et l'administrateur n'en fait rien.
 - **Droits :** seul le propriétaire modifie, archive ou supprime le compte. La personne invitée d'un compte joint y gère les [opérations](#saisie-et-historique) et peut le quitter.
-- **Historique :** « Voir les opérations » ouvre `/comptes/[id]`.
+- **Liste :** une ligne par compte, avec le nom, le type, « Personnel » ou « Joint » (le partage, et non le périmètre) et le solde actuel. Sur mobile, le type et le partage passent sous le nom. Une demande envoyée est signalée « Demande en attente ».
+- **Historique :** toucher la ligne ouvre `/comptes/[id]`, qui rappelle aussi le périmètre, la personne avec qui le compte est partagé et le référent des tags.
+- **Menu « … » :** il ne propose que ce qui est possible.
+
+| Situation | Actions |
+|---|---|
+| Propriétaire | Modifier les informations, copier l'identifiant, transformer en compte joint, archiver, supprimer |
+| Demande en attente | « Transformer » devient « Annuler la demande de partage » |
+| Compte joint, propriétaire | « Transformer » devient « Arrêter le partage » ; la suppression est grisée |
+| Compte joint, membre | Copier l'identifiant, quitter le compte joint |
+| Compte archivé | « Archiver » devient « Réactiver » ; pas de partage |
 - **Archivage :** le compte passe à `isActive = false`, sans rien effacer, et peut être réactivé. Les demandes de partage en attente sont annulées. **Les futurs calculs devront ignorer les comptes archivés.**
 - **Suppression définitive :** la personne saisit le nom du compte. Elle est refusée tant que le compte est partagé : le propriétaire arrête d'abord le partage. Elle efface aussi les transactions, les positions, les valorisations, les demandes de partage et les règles visant ce compte.
 
