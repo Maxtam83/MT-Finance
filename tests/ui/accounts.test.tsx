@@ -7,6 +7,7 @@ import { AccountIdField } from "@/components/molecules/account-id-field";
 import { AccountSharingInfo } from "@/components/molecules/account-sharing-info";
 import { ConfirmAction } from "@/components/molecules/confirm-action";
 import { SelectField } from "@/components/molecules/select-field";
+import { getShortAccountTypeLabel } from "@/lib/accounts/labels";
 import { AccountRow } from "@/components/organisms/account-row";
 import { AccountsSection } from "@/components/organisms/accounts-section";
 import type { AccountSummary } from "@/lib/joint-accounts/queries";
@@ -107,7 +108,13 @@ describe("ligne d'un compte", () => {
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/comptes/c1");
     expect(link).toHaveTextContent("Revolut Pro");
-    expect(link).toHaveTextContent("Compte professionnel");
+    // Le nom court sert sur mobile, le nom complet sur ordinateur.
+    expect(screen.getByText("Pro")).toHaveClass("md:hidden");
+    expect(screen.getByText("Compte professionnel")).toHaveClass("hidden", "md:inline");
+    expect(screen.getByText("Solde actuel :").parentElement).toHaveClass(
+      "row-span-2",
+      "md:row-span-1",
+    );
     expect(link).toHaveTextContent("Personnel");
     expect(plain(link)).toContain("Solde actuel : 1 280,50 €");
     expect(screen.queryByText("c1")).not.toBeInTheDocument();
@@ -296,6 +303,19 @@ describe("ligne d'un compte", () => {
       expect(screen.getByRole("dialog", { name: "Modifier le compte" })).toBeInTheDocument();
     },
   );
+});
+
+describe("nom court d'un type de compte", () => {
+  test.each([
+    ["CHECKING", "Courant"],
+    ["PRO", "Pro"],
+    ["CRYPTO", "Crypto"],
+    ["SAVINGS", "Épargne"],
+    ["PEA", "PEA"],
+    ["AUTRE", "AUTRE"],
+  ])("abrège %s en « %s »", (type, expected) => {
+    expect(getShortAccountTypeLabel(type)).toBe(expected);
+  });
 });
 
 describe("partage décrit sur la page du compte", () => {

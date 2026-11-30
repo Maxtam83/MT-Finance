@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AccountMenu } from "@/components/organisms/account-menu";
-import { getAccountTypeLabel } from "@/lib/accounts/labels";
+import { getAccountTypeLabel, getShortAccountTypeLabel } from "@/lib/accounts/labels";
 import type { AccountSummary } from "@/lib/joint-accounts/queries";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 /**
  * Un compte sur une ligne : nom, type, personnel ou joint, solde et menu. La
  * toucher ouvre ses opérations. Sur mobile, le type et le partage passent sous le
- * nom ; à partir de 768 px, tout est aligné en colonnes.
+ * nom et le solde est centré en hauteur ; à partir de 768 px, tout est en colonnes.
  */
 export function AccountRow({ account, today }: { account: AccountSummary; today: string }) {
   const { id, name, type, balance, joint, pendingRequest } = account;
@@ -23,8 +23,11 @@ export function AccountRow({ account, today }: { account: AccountSummary; today:
           {name}
         </span>
         {/* Sur ordinateur, ses deux éléments deviennent chacun une colonne. */}
-        <span className="col-span-2 row-start-2 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground md:contents">
-          <span className="md:col-start-2 md:row-start-1">{getAccountTypeLabel(type)}</span>
+        <span className="col-start-1 row-start-2 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground md:contents">
+          <span className="md:col-start-2 md:row-start-1">
+            <span className="md:hidden">{getShortAccountTypeLabel(type)}</span>
+            <span className="hidden md:inline">{getAccountTypeLabel(type)}</span>
+          </span>
           <span aria-hidden className="md:hidden">
             ·
           </span>
@@ -37,7 +40,7 @@ export function AccountRow({ account, today }: { account: AccountSummary; today:
         </span>
         <span
           className={cn(
-            "col-start-2 row-start-1 justify-self-end text-base font-semibold whitespace-nowrap tabular-nums md:col-start-4",
+            "col-start-2 row-span-2 row-start-1 justify-self-end text-base font-semibold whitespace-nowrap tabular-nums md:col-start-4 md:row-span-1",
             balance < 0 && "text-destructive",
           )}
         >
