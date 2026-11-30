@@ -227,7 +227,7 @@ docs/                   documentation de mise en production
 
 - **Identifiant :** copié depuis le menu du compte ; il n'est affiché que si le navigateur refuse la copie. C'est une simple référence : le connaître ne donne aucun accès, et l'administrateur n'en fait rien.
 - **Droits :** seul le propriétaire modifie, archive ou supprime le compte. La personne invitée d'un compte joint y gère les [opérations](#saisie-et-historique) et peut le quitter.
-- **Liste :** une ligne par compte, avec le nom, le type, « Personnel » ou « Joint » (le partage, et non le périmètre) et le solde actuel. Sur mobile, le type et le partage passent sous le nom. Une demande envoyée est signalée « Demande en attente ».
+- **Liste :** une ligne par compte, avec le nom, le type, « Personnel » ou « Joint » (le partage, et non le périmètre) et le solde actuel. Sur mobile, le type (en abrégé : « Courant », « Pro », « Crypto ») et le partage passent sous le nom, et le solde est centré en hauteur. Une demande envoyée est signalée « Demande en attente ».
 - **Historique :** toucher la ligne ouvre `/comptes/[id]`, qui rappelle aussi le périmètre, la personne avec qui le compte est partagé et le référent des tags.
 - **Menu « … » :** il ne propose que ce qui est possible.
 
@@ -365,7 +365,14 @@ En dessous de 768 px, les lignes des règles et des tags n'ont plus de boutons (
 - **Mode déplacement :** la ligne maintenue suit aussitôt le doigt, et la page défile près des bords. Ensuite, chaque ligne a une poignée ; le reste de la ligne continue de faire défiler la page. Le nouveau rang est enregistré au lâcher.
 - **Barre du mode :** elle remplace la navigation, avec **Monter**, **Descendre** (pour la règle touchée) et **Terminé**. Le « retour » du téléphone quitte aussi le mode.
 - **Sans geste :** l'écran de modification contient le bouton de suppression. Un bouton « Réorganiser les règles », réservé au clavier et aux lecteurs d'écran, ouvre le mode déplacement.
-- À partir de 768 px, rien ne change : les boutons restent à droite de chaque ligne.
+- À partir de 768 px, les boutons restent à droite de chaque ligne : cliquer sur une ligne n'ouvre rien et glisser ne supprime pas.
+
+#### Déplacer une règle sur ordinateur
+
+- **Maintenir le clic** (0,45 s) sur une règle, hors de ses boutons, ouvre le même mode déplacement : la règle suit la souris.
+- La molette fonctionne pendant le glissement. Près du haut ou du bas de la fenêtre, la page défile seule, **d'autant plus vite que le pointeur est près du bord** (sur mobile aussi).
+- Chaque règle a ensuite une poignée à la place de ses boutons. La barre flotte en bas, au centre. **Échap** ou **Terminé** quitte le mode.
+- Les flèches de chaque ligne déplacent toujours d'un rang, notamment au clavier.
 
 Les opérations d'un compte suivent les mêmes gestes (toucher, glisser), sans déplacement. Le bouton « + » de saisie s'efface pendant le déplacement des règles.
 

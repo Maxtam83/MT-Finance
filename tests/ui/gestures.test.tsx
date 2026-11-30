@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { RulesPanel } from "@/components/organisms/rules-panel";
 import { TagsPanel } from "@/components/organisms/tags-panel";
 import { useDragReorder } from "@/hooks/use-drag-reorder";
+import { useIsWideScreen } from "@/hooks/use-is-wide-screen";
 import { HOLD_DELAY_MS } from "@/hooks/use-row-gestures";
-import { SCROLL_STEP_PX } from "@/lib/reorder";
+import { edgeScrollStep } from "@/lib/reorder";
 import type { RuleSummary } from "@/lib/rules/queries";
 import type { TagSummary } from "@/lib/tags/queries";
 import { FeedbackProvider } from "@/providers/feedback-provider";
@@ -414,11 +416,13 @@ describe("maintenir une règle", () => {
     expect(push).toHaveBeenCalledOnce();
     expect(selector(2)).toHaveAttribute("aria-pressed", "true");
     expect(selector(1)).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("group", { name: "Déplacement des règles" })).toHaveClass("md:hidden");
+    expect(screen.getByRole("group", { name: "Déplacement des règles" })).toHaveClass(
+      "md:left-1/2",
+    );
     expect(document.querySelectorAll("[data-slot='drag-handle']")).toHaveLength(3);
     expect(screen.getByText(/Faites glisser une poignée/)).toHaveAttribute("aria-hidden", "false");
-    expect(screen.getByText(/gardez le doigt appuyé/)).toHaveAttribute("aria-hidden", "true");
-    expect(button("Nouvelle règle").parentElement).toHaveClass("max-md:invisible");
+    expect(screen.getByText(/gardez le doigt appuyé/).closest("p")).toHaveAttribute("aria-hidden", "true");
+    expect(button("Nouvelle règle").parentElement).toHaveClass("invisible");
     expect(maybeButton("Réorganiser les règles")).not.toBeInTheDocument();
   });
 
@@ -480,9 +484,9 @@ describe("maintenir une règle", () => {
     fireEvent.pointerMove(pressed, finger(200, middleOf(0) + 100));
 
     expect(shifts()).toEqual(["100px", "-60px", "-60px"]);
-    expect(rows()[0]).toHaveClass("max-md:translate-y-(--shift)", "max-md:shadow-card");
-    expect(rows()[0]).not.toHaveClass("max-md:transition-transform");
-    expect(rows()[1]).toHaveClass("max-md:transition-transform");
+    expect(rows()[0]).toHaveClass("translate-y-(--shift)", "shadow-card");
+    expect(rows()[0]).not.toHaveClass("transition-transform");
+    expect(rows()[1]).toHaveClass("transition-transform");
     expect(mocks.moveRuleTo).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -492,7 +496,7 @@ describe("maintenir une règle", () => {
     // L'ordre est affiché sans attendre le serveur.
     expect(shownOrder()).toEqual(["sncf", "free", "uber"]);
     expect(shifts()).toEqual(["0px", "0px", "0px"]);
-    expect(rows()[0]).not.toHaveClass("max-md:translate-y-(--shift)");
+    expect(rows()[0]).not.toHaveClass("translate-y-(--shift)");
     expect(selector(3)).toHaveAttribute("aria-pressed", "true");
     expect(sentFields(mocks.moveRuleTo)).toEqual({ ruleId: "r1", position: "3" });
 
@@ -583,11 +587,12 @@ describe("maintenir une règle", () => {
     frame();
     frame();
     expect(window.scrollBy).toHaveBeenCalledTimes(2);
-    expect(window.scrollBy).toHaveBeenLastCalledWith(0, -SCROLL_STEP_PX);
+    const speed = (pointerY: number) => edgeScrollStep(pointerY, middleOf(1), window.innerHeight);
+    expect(window.scrollBy).toHaveBeenLastCalledWith(0, speed(20));
 
     fireEvent.pointerMove(pressed, finger(200, window.innerHeight - 10));
     frame();
-    expect(window.scrollBy).toHaveBeenLastCalledWith(0, SCROLL_STEP_PX);
+    expect(window.scrollBy).toHaveBeenLastCalledWith(0, speed(window.innerHeight - 10));
 
     fireEvent.pointerUp(pressed, finger(200, window.innerHeight - 10));
     vi.mocked(window.scrollBy).mockClear();
@@ -664,6 +669,17 @@ describe("mode déplacement", () => {
     expect(swipeOf(selector(2))).toBe("0px");
   });
 
+  test("ne ramène pas la page à son ancien défilement en quittant le mode", async () => {
+    renderRules();
+
+    reorder();
+    expect(window.history.scrollRestoration).toBe("manual");
+    fireEvent.click(button("Terminé"));
+
+    // Le réglage habituel revient une fois l'entrée quittée.
+    await waitFor(() => expect(window.history.scrollRestoration).toBe("auto"));
+  });
+
   test("se quitte avec « Terminé »", async () => {
     renderRules();
     reorder();
@@ -705,7 +721,7 @@ describe("mode déplacement", () => {
         fireEvent.pointerUp(grip, finger(350, middleOf(0)));
       });
 
-      expect(grip).toHaveClass("touch-none", "md:hidden");
+      expect(grip).toHaveClass("touch-none");
       expect(grip).toHaveAttribute("aria-hidden", "true");
       expect(sentFields(mocks.moveRuleTo)).toEqual({ ruleId: "r3", position: "1" });
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -765,6 +781,19 @@ describe("suivi d'une ligne saisie", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
+  test("ignore un défilement arrivé juste après le lâcher", () => {
+    const { result } = renderDrag();
+    act(() => result.current.start("r1", 0, middleOf(0)));
+
+    // L'écouteur n'est pas encore retiré quand ce défilement survient.
+    act(() => {
+      result.current.cancel();
+      fireEvent.scroll(window);
+    });
+
+    expect(result.current.drag).toBeNull();
+  });
+
   test("ne fait plus rien défiler si l'image arrive juste après le lâcher", () => {
     vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     const { result } = renderDrag();
@@ -778,6 +807,138 @@ describe("suivi d'une ligne saisie", () => {
     });
 
     expect(window.scrollBy).not.toHaveBeenCalled();
+  });
+});
+
+describe("sur ordinateur", () => {
+  /** Simule un écran large, et de quoi le faire changer de largeur. */
+  function useWideScreen() {
+    const listeners = new Set<() => void>();
+    const media = {
+      matches: true,
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    };
+    window.matchMedia = vi.fn(() => media as unknown as MediaQueryList);
+    return {
+      narrow: () => {
+        media.matches = false;
+        act(() => listeners.forEach((listener) => listener()));
+      },
+    };
+  }
+
+  /** Surface du clic maintenu d'une règle. */
+  const grab = (rank: number) => button(`Maintenir pour déplacer la règle ${rank}`);
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"],
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, "matchMedia");
+  });
+
+  test("laisse les boutons au-dessus de la surface, hors du parcours au clavier", () => {
+    useWideScreen();
+    renderRules();
+
+    expect(grab(1)).toHaveAttribute("tabindex", "-1");
+    expect(grab(1)).toHaveClass("md:cursor-grab");
+    expect(grab(1)).not.toHaveClass("md:hidden");
+    expect(button("Modifier la règle 1").parentElement).toHaveClass("md:z-[2]");
+    expect(screen.getByText(/maintenez le clic dessus/)).toHaveClass("md:inline");
+  });
+
+  test("n'ouvre rien au simple clic et ne découvre rien en glissant", () => {
+    useWideScreen();
+    renderRules();
+
+    tap(grab(1));
+    swipe(grab(1), -96);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(maybeButton("Supprimer")).not.toBeInTheDocument();
+  });
+
+  test("déplace une règle par un clic maintenu", async () => {
+    useWideScreen();
+    renderRules();
+    const pressed = grab(3);
+
+    hold(pressed, middleOf(2));
+    fireEvent.pointerMove(pressed, finger(200, middleOf(0)));
+    await act(async () => {
+      fireEvent.pointerUp(pressed, finger(200, middleOf(0)));
+    });
+
+    expect(sentFields(mocks.moveRuleTo)).toEqual({ ruleId: "r3", position: "1" });
+    expect(button("Modifier la règle 1").parentElement).toHaveClass("md:invisible");
+    tap(selector(2));
+    expect(selector(2)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("suit la molette pendant le déplacement", () => {
+    useWideScreen();
+    renderRules();
+    const pressed = grab(1);
+    hold(pressed, middleOf(0));
+    expect(shifts()).toEqual(["0px", "0px", "0px"]);
+
+    // La page a défilé d'une ligne et demie sans que la souris ait bougé.
+    vi.stubGlobal("scrollY", 100);
+    fireEvent.scroll(window);
+
+    expect(shifts()).toEqual(["100px", "-60px", "-60px"]);
+  });
+
+  test("quitte le mode avec Échap, sans appliquer le déplacement en cours", async () => {
+    useWideScreen();
+    renderRules();
+    const pressed = grab(1);
+    hold(pressed, middleOf(0));
+    fireEvent.pointerMove(pressed, finger(200, middleOf(2)));
+    fireEvent.keyDown(document, { key: "a" });
+    expect(button("Terminé")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.pointerUp(pressed, finger(200, middleOf(2)));
+    vi.useRealTimers();
+
+    await waitFor(() => expect(maybeButton("Terminé")).not.toBeInTheDocument());
+    expect(shifts()).toEqual(["0px", "0px", "0px"]);
+    expect(mocks.moveRuleTo).not.toHaveBeenCalled();
+  });
+
+  test("reprend les gestes tactiles quand la fenêtre devient étroite", () => {
+    const screenSize = useWideScreen();
+    renderRules();
+
+    screenSize.narrow();
+
+    expect(surface(1)).not.toHaveAttribute("tabindex");
+  });
+
+  test("ne donne aucun geste aux tags, qui ne se déplacent pas", () => {
+    useWideScreen();
+    renderTags();
+
+    const area = button("Ouvrir le tag Restaurant");
+
+    expect(area).toHaveClass("md:hidden");
+  });
+});
+
+describe("largeur de l'écran", () => {
+  test("est supposée étroite par le serveur", () => {
+    /** Écrit la largeur devinée pendant le rendu. */
+    function Probe() {
+      return <p>{useIsWideScreen() ? "large" : "étroit"}</p>;
+    }
+
+    expect(renderToString(<Probe />)).toBe("<p>étroit</p>");
   });
 });
 

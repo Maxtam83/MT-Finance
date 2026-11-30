@@ -1,6 +1,13 @@
 "use client";
 
-import { startTransition, useActionState, useCallback, useOptimistic, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useCallback,
+  useEffect,
+  useOptimistic,
+  useState,
+} from "react";
 import { initialActionState } from "@/actions/action-state";
 import { moveRuleTo } from "@/actions/rules";
 import { useDragReorder } from "@/hooks/use-drag-reorder";
@@ -17,7 +24,7 @@ interface Move {
 }
 
 /**
- * Réorganisation des règles sur mobile : mode déplacement, sélection, glisser et
+ * Réorganisation des règles : mode déplacement, sélection, glisser et
  * envoi du nouveau rang. La liste montre le nouvel ordre sans attendre le serveur,
  * et revient à l'ancien si celui-ci refuse.
  */
@@ -43,6 +50,19 @@ export function useRuleOrder(rules: readonly RuleSummary[]) {
     [showMove, sendMove],
   );
   const { listRef, drag, start, update, finish, cancel } = useDragReorder(move);
+
+  const { isOpen: isModeOpen, close: closeMode } = mode;
+  useEffect(() => {
+    if (!isModeOpen) return;
+    /** Échap quitte le mode et abandonne un glisser en cours. */
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      cancel();
+      closeMode();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isModeOpen, closeMode, cancel]);
 
   /** Entre dans le mode déplacement, avec la règle à sélectionner s'il y en a une. */
   function enterMoveMode(id: string | null) {

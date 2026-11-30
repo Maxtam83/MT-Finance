@@ -4,8 +4,9 @@
 const TOP_SCROLL_ZONE_PX = 96;
 /** Même zone en bas, plus haute : la barre de déplacement l'occupe en partie. */
 const BOTTOM_SCROLL_ZONE_PX = 144;
-/** Défilement appliqué à chaque image tant que le doigt reste dans une zone. */
+/** Défilement par image à l'entrée d'une zone, puis au bord de l'écran. */
 export const SCROLL_STEP_PX = 8;
+export const MAX_SCROLL_STEP_PX = 32;
 
 /** Place d'une ligne, mesurée depuis le haut du document. */
 export interface RowBox {
@@ -68,14 +69,22 @@ export function rowShift(index: number, { from, to, offset, height }: DragPositi
   return 0;
 }
 
+/** Pas de défilement, d'autant plus grand que le pointeur est proche du bord. */
+function scrollSpeed(distanceToEdge: number, zone: number): number {
+  const depth = Math.min(1, (zone - distanceToEdge) / zone);
+  return Math.round(SCROLL_STEP_PX + (MAX_SCROLL_STEP_PX - SCROLL_STEP_PX) * depth);
+}
+
 /**
  * Défilement automatique près d'un bord. Il ne démarre que si le doigt est allé
  * vers ce bord : saisir une ligne déjà proche du bord ne fait rien défiler.
  */
 export function edgeScrollStep(pointerY: number, startY: number, viewportHeight: number): number {
-  if (pointerY < startY && pointerY < TOP_SCROLL_ZONE_PX) return -SCROLL_STEP_PX;
+  if (pointerY < startY && pointerY < TOP_SCROLL_ZONE_PX) {
+    return -scrollSpeed(pointerY, TOP_SCROLL_ZONE_PX);
+  }
   if (pointerY > startY && pointerY > viewportHeight - BOTTOM_SCROLL_ZONE_PX) {
-    return SCROLL_STEP_PX;
+    return scrollSpeed(viewportHeight - pointerY, BOTTOM_SCROLL_ZONE_PX);
   }
   return 0;
 }

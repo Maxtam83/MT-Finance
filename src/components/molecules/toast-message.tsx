@@ -16,7 +16,7 @@ export function ToastMessage({
     // Sur mobile, le message se place au-dessus de la navigation et du bouton « + ».
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-3 bottom-[calc(10rem+env(safe-area-inset-bottom))] z-30 flex justify-center md:inset-x-auto md:right-6 md:bottom-6"
+      className="pointer-events-none fixed inset-x-3 bottom-[calc(10rem+env(safe-area-inset-bottom))] z-30 flex justify-center md:inset-x-auto md:right-6 md:bottom-6 md:[body:has([data-slot=move-mode-bar])_&]:bottom-28"
     >
       {message ? (
         <div className="glass pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl py-2 pr-2 pl-4 text-sm shadow-card">

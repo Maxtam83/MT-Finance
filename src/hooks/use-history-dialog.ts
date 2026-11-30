@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
+ * En quittant notre entrée, le navigateur reviendrait au défilement mémorisé à
+ * l'ouverture : après un long déplacement, la page repartirait d'où l'on venait.
+ * Le réglage vaut pour les deux entrées, et il est rétabli au retour.
+ */
+function keepScrollOnReturn(): void {
+  window.history.scrollRestoration = "manual";
+  window.addEventListener(
+    "popstate",
+    () => {
+      window.history.scrollRestoration = "auto";
+    },
+    { once: true },
+  );
+}
+
+/**
  * Ouverture d'une fenêtre reliée à l'historique : à l'ouverture, une entrée est
  * ajoutée sans changer d'adresse. Le bouton ou le geste « retour » referme alors
  * la fenêtre, au lieu de quitter la page.
@@ -21,6 +37,8 @@ export function useHistoryDialog() {
   const setOpen = useCallback(
     (open: boolean) => {
       if (open) {
+        // Avant l'ajout : l'entrée que l'on quitte doit porter le réglage.
+        keepScrollOnReturn();
         // L'état courant est recopié : Next.js y garde de quoi restaurer la page.
         window.history.pushState({ ...window.history.state }, "");
         openedAt.current = window.location.href;

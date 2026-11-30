@@ -31,7 +31,7 @@ export function RulesPanel({ rules, tags, accounts }: RulesPanelProps) {
         haute l&apos;emporte. Le passé est mis à jour, sauf vos corrections manuelles.
       </p>
       {/* Masqué sans libérer sa place : la liste ne doit pas bouger sous le doigt. */}
-      <div className={cn(isMoving && "max-md:invisible")}>
+      <div className={cn(isMoving && "invisible")}>
         <ActionDialog
           title="Nouvelle règle"
           description="Elle sera placée après les autres."
@@ -48,19 +48,24 @@ export function RulesPanel({ rules, tags, accounts }: RulesPanelProps) {
       {orderedRules.length > 0 ? (
         <>
           {/* Les deux aides occupent la même case, pour que la hauteur ne change pas. */}
-          <div className="grid text-sm md:hidden">
+          <div className="grid text-sm">
             <p
               aria-hidden={isMoving}
               className={cn("text-muted-foreground [grid-area:1/1]", isMoving && "invisible")}
             >
-              Touchez une règle pour la modifier, gardez le doigt appuyé pour la déplacer, glissez
-              vers la gauche pour la supprimer.
+              <span className="md:hidden">
+                Touchez une règle pour la modifier, gardez le doigt appuyé pour la déplacer,
+                glissez vers la gauche pour la supprimer.
+              </span>
+              <span className="hidden md:inline">
+                Pour déplacer une règle, maintenez le clic dessus puis glissez.
+              </span>
             </p>
             <p
               aria-hidden={!isMoving}
               className={cn("font-medium text-brand [grid-area:1/1]", !isMoving && "invisible")}
             >
-              Faites glisser une poignée, ou touchez une règle puis utilisez Monter et Descendre.
+              Faites glisser une poignée, ou choisissez une règle puis utilisez Monter et Descendre.
             </p>
           </div>
           {isMoving ? null : (
@@ -68,7 +73,7 @@ export function RulesPanel({ rules, tags, accounts }: RulesPanelProps) {
             <button
               type="button"
               onClick={moveMode.startMoving}
-              className="sr-only self-start rounded-full text-sm font-medium text-brand focus:not-sr-only md:hidden"
+              className="sr-only self-start rounded-full text-sm font-medium text-brand focus:not-sr-only"
             >
               Réorganiser les règles
             </button>

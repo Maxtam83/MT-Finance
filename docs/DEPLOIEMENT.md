@@ -133,6 +133,7 @@ https://<domaine>/api/auth/callback/google
 - [ ] Sur un vrai téléphone, le bouton ou le geste « retour » referme l'écran sans quitter la page, y compris sur iPhone avec l'application installée. **Pas encore essayé.**
 - [ ] Sur un vrai téléphone (Android et iPhone), dans **Règles & Tags** : toucher une règle l'ouvre ; la maintenir permet de la déplacer sans faire défiler la page, ouvrir un menu ni sélectionner du texte ; la glisser vers la gauche découvre « Supprimer » ; le défilement vertical reste fluide. **Pas encore essayé.**
 - [ ] Après un déplacement de règle, le nouvel ordre est conservé après rechargement.
+- [ ] Sur ordinateur, maintenir le clic sur une règle permet de la déplacer, molette comprise, puis **Échap** quitte le mode.
 - [ ] Un compte peut être créé, modifié, archivé, réactivé puis supprimé après saisie de son nom ; la suppression est refusée tant qu'il est partagé.
 - [ ] Dans **Comptes**, le menu « … » s'ouvre sur ordinateur et sur mobile, et « Copier l'identifiant » fonctionne en HTTPS.
 - [ ] Un tag et une règle peuvent être créés, modifiés et supprimés dans **Règles & Tags**.
