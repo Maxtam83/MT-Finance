@@ -3,6 +3,7 @@
 import { createAccount, updateAccount } from "@/actions/accounts";
 import { Button } from "@/components/atoms/button";
 import { FormMessage } from "@/components/atoms/form-message";
+import { AmountField } from "@/components/molecules/amount-field";
 import { FormField } from "@/components/molecules/form-field";
 import { RadioOptionGroup } from "@/components/molecules/radio-option-group";
 import { SelectField } from "@/components/molecules/select-field";
@@ -63,14 +64,14 @@ export function AccountForm({ account, today, onClose }: AccountFormProps) {
         options={SCOPE_OPTIONS}
         defaultValue={account?.scope ?? "PERSONAL"}
       />
-      {/* Pas de clavier « décimal » : sur iPhone, il n'a pas le signe moins d'un découvert. */}
-      <FormField
+      <AmountField
         id={`account-balance-${suffix}`}
         name="initialBalance"
         label="Solde initial en euros"
-        placeholder="Ex. : 1 234,56"
+        placeholder="Ex. : 1234,56"
         defaultValue={account ? formatCentsForInput(account.initialBalance) : ""}
-        maxLength={20}
+        // Un découvert est un solde négatif.
+        isSigned
       />
       <p className="-mt-2 text-xs text-muted-foreground">
         Solde à la date de départ. Il est obligatoire pour un compte courant, professionnel ou

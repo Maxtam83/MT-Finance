@@ -211,8 +211,9 @@ src/
   components/           atoms/, molecules/, organisms/, templates/
   hooks/                hooks React
   providers/            fournisseurs de contexte (thème, messages de confirmation)
-  lib/                  env, crypto, prisma, money, accounts/, tags/, rules/, transactions/, import/,
-                        auth/, joint-accounts/, passkeys/, security/, validations/
+  lib/                  env, crypto, prisma, money, input-filters, accounts/, tags/, rules/,
+                        transactions/, import/, auth/, joint-accounts/, passkeys/, security/,
+                        validations/
   proxy.ts              politique de sécurité du contenu des pages
   instrumentation.ts    validation de l'environnement au démarrage
 tests/                  unit/, integration/, ui/, helpers/
@@ -401,6 +402,23 @@ Il n'existe **pas d'annulation d'un import** : une opération importée se masqu
 | `templates/` | Structure d'une page | toutes les couches précédentes |
 
 Les pages de `src/app/` lisent les données et composent organismes et gabarits. ESLint bloque tout import vers une couche supérieure. `components.json` place les nouveaux composants shadcn dans `atoms/`.
+
+### Champs de saisie
+
+**Règle :** un champ qui attend une donnée d'un format précis ne laisse écrire que ce format.
+
+| Champ | Ce qui s'écrit | Composant |
+|---|---|---|
+| Montant d'une opération | Chiffres, une virgule, deux décimales au plus, sans signe. Clavier numérique sur téléphone | `AmountField` |
+| Solde initial d'un compte | De même, avec le signe moins. Le bouton « +/− » le pose ou le retire, car le clavier numérique de l'iPhone ne l'a pas | `AmountField` avec `isSigned` |
+| Couleur d'un tag | « # » (ajouté s'il manque) puis six caractères de 0 à 9 et de A à F, en plus du sélecteur | `ColorField` |
+| Dates, adresses email | Champs natifs du navigateur (`type="date"`, `type="email"`). Le navigateur laisse taper une adresse incomplète, mais bloque son envoi | `FormField` |
+| Noms, libellés, mots-clés, recherche | Texte libre, de longueur limitée | `FormField` |
+
+- Le point du pavé numérique devient une virgule. Les espaces et le symbole « € » d'un montant collé sont retirés.
+- Une saisie refusée l'est **en entier**, avec une explication sous le champ. Elle n'est jamais coupée ni réinterprétée : « 1.234,56 » collé laisse le champ inchangé au lieu de devenir un autre montant. Les champs de montant n'ont donc pas de `maxLength`, qui couperait un texte collé. Au clavier, chaque touche est une saisie : ce qui s'affiche est ce qui sera enregistré.
+- Les filtres sont dans `lib/input-filters.ts`, branchés par `hooks/use-filtered-input.ts`.
+- **Ils sont un confort, pas une protection :** une requête peut contourner le navigateur, et le serveur revalide toujours chaque valeur (`lib/validations/`).
 
 ### Fenêtres et écrans
 

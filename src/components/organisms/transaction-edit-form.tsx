@@ -4,6 +4,7 @@ import { useState } from "react";
 import { updateTransaction } from "@/actions/transactions";
 import { Button } from "@/components/atoms/button";
 import { FormMessage } from "@/components/atoms/form-message";
+import { AmountField } from "@/components/molecules/amount-field";
 import { ConsentCheckbox } from "@/components/molecules/consent-checkbox";
 import { FormField } from "@/components/molecules/form-field";
 import { SelectField } from "@/components/molecules/select-field";
@@ -60,13 +61,11 @@ export function TransactionEditForm({
           label="Retirer aussi le mouvement lié sur l'autre compte (un mouvement importé sera masqué)."
         />
       ) : null}
-      <FormField
+      <AmountField
         id={`edit-amount-${id}`}
         name="amount"
         label="Montant en euros"
-        inputMode="decimal"
         defaultValue={formatCentsForInput(Math.abs(transaction.amount))}
-        maxLength={20}
         required
       />
       <FormField

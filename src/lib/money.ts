@@ -4,8 +4,11 @@
 /** Plus grand montant que la base peut enregistrer (entier sur 32 bits). */
 export const MAX_AMOUNT_CENTS = 2_147_483_647;
 
-/** Signe, partie entière, puis au plus deux décimales après une virgule ou un point. */
-const AMOUNT_PATTERN = /^([+-]?)(\d{1,10})(?:[.,](\d{1,2}))?$/;
+/**
+ * Signe, partie entière, puis au plus deux décimales après une virgule ou un point.
+ * Une virgule restée en fin de saisie (« 12, ») ne change pas le montant.
+ */
+const AMOUNT_PATTERN = /^([+-]?)(\d{1,10})(?:[.,](\d{0,2}))?$/;
 
 const EURO_FORMAT = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 
