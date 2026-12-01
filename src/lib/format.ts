@@ -50,3 +50,52 @@ export function formatDate(date: Date): string {
 export function formatDay(day: string): string {
   return formatDate(new Date(`${day}T00:00:00Z`));
 }
+
+// Ces formats lisent des jours AAAA-MM-JJ, placés à minuit UTC.
+const SHORT_DAY_FORMAT = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const SHORT_MONTH_FORMAT = new Intl.DateTimeFormat("fr-FR", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const MONTH_FORMAT = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
+
+/** Jour abrégé des axes de graphique, par exemple « 12 nov. ». */
+export function formatShortDay(day: string): string {
+  return SHORT_DAY_FORMAT.format(new Date(`${day}T00:00:00Z`));
+}
+
+/** Mois abrégé avec son année, par exemple « nov. 2026 ». */
+export function formatShortMonth(day: string): string {
+  return SHORT_MONTH_FORMAT.format(new Date(`${day}T00:00:00Z`));
+}
+
+/** Nom du mois d'un jour, par exemple « novembre ». */
+export function formatMonthName(day: string): string {
+  return MONTH_FORMAT.format(new Date(`${day}T00:00:00Z`));
+}
+
+const PERCENT_FORMAT = new Intl.NumberFormat("fr-FR", {
+  style: "percent",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const CHANGE_FORMAT = new Intl.NumberFormat("fr-FR", {
+  style: "percent",
+  maximumFractionDigits: 0,
+  signDisplay: "exceptZero",
+});
+
+/** Pourcentage à une décimale, par exemple « 24,5 % ». */
+export function formatPercent(value: number): string {
+  return PERCENT_FORMAT.format(value / 100);
+}
+
+/** Évolution arrondie et signée, par exemple « -8 % ». */
+export function formatPercentChange(value: number): string {
+  return CHANGE_FORMAT.format(value / 100);
+}

@@ -44,7 +44,7 @@ Vérifiez l'adresse affichée après « Base cible », puis appliquez :
 npm run db:deploy:turso
 ```
 
-Sur une base neuve, trois migrations sont attendues : `…_init`, `…_joint_account_requests` puis `…_rate_limit`.
+Sur une base neuve, cinq migrations sont attendues : `…_init`, `…_joint_account_requests`, `…_rate_limit`, `…_transaction_transfers_hidden` puis `…_import_transfer_rules`.
 
 Le script joue les migrations manquantes dans l'ordre, chacune dans une transaction, et les note dans la table `_app_migrations`. Il s'arrête à la première erreur et refuse toute migration modifiée après son application. Les migrations ne sont **jamais** lancées automatiquement par Vercel.
 
@@ -142,6 +142,11 @@ https://<domaine>/api/auth/callback/google
 - [ ] La recherche d'un historique trouve un libellé sans que le texte apparaisse dans l'adresse ni dans les journaux Vercel.
 - [ ] Sur un compte joint, l'autre membre ne voit à la saisie que les tags déjà présents sur ce compte.
 - [ ] Sur un vrai téléphone, le bouton « + » ne masque ni la dernière ligne d'une liste ni les messages, et le clavier numérique s'ouvre sur le montant. **Pas encore essayé.**
+- [ ] Sur le **Dashboard**, le « Solde actuel cumulé » égale la somme des soldes des comptes courants, professionnels et d'épargne de la page **Comptes**.
+- [ ] Décocher un tag change les dépenses et les camemberts, mais ni la courbe ni le solde ; toucher une part liste des opérations dont le total est le sien.
+- [ ] « Masquer le détail des flux » est conservé après rechargement, et la console ne signale aucune erreur `Content Security Policy`.
+- [ ] Avec un long historique, le Dashboard s'affiche et le détail d'une part s'ouvre sans délai gênant. **Durée et poids de la page non mesurés sur Vercel et Turso.**
+- [ ] Sur un vrai téléphone (Android et iPhone), glisser le doigt sur la courbe montre la date et le solde sans empêcher de faire défiler la page ; « Voir plus de détails » et l'écran « Comptes et tags » fonctionnent. **Pas encore essayé.**
 - [ ] La police et les thèmes sombre et clair s'affichent correctement.
 - [ ] Une passkey peut être ajoutée depuis les Paramètres (roue crantée) puis utilisée pour se connecter. **Ce parcours n'a pas encore été testé avec un véritable appareil.**
 - [ ] Dans les Paramètres, la passkey ajoutée apparaît dans la liste ; une fois supprimée, elle ne permet plus de se connecter.
@@ -190,6 +195,8 @@ Faites-le dans cet ordre :
 2. `npm run db:deploy:turso:check`
 3. `npm run db:deploy:turso`
 4. Poussez le code sur `main`.
+
+> **Lot 5 :** aucune migration ni variable d'environnement à ajouter.
 
 > **Lot 4 :** la migration `import_transfer_rules` ajoute les colonnes `isTransfer` (règles) et `isTypeLocked` (opérations), à `false` par défaut. Elle n'efface rien et reste compatible avec l'ancien code. Appliquez-la **avant** de pousser sur `main`, sinon les pages Comptes, Règles et Import échoueront. Ce lot porte aussi la taille admise par les Server Actions à 2 Mo : aucune variable d'environnement n'est à ajouter. Après la mise en ligne, essayez un premier import sur une courte période : sa durée sur Vercel et Turso n'a pas été mesurée.
 

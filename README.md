@@ -8,7 +8,9 @@ Application web de gestion de finances personnelles et de patrimoine : interface
 
 **Lot 3 (opérations) :** [saisie manuelle et historique](#saisie-et-historique) de chaque compte.
 
-**Lot 4 (import) :** [import de relevés CSV et OFX](#import-de-relevés), lus dans le navigateur, avec récapitulatif, rapprochement des saisies et résolution des conflits. La section Investissements reste une page d'attente.
+**Lot 4 (import) :** [import de relevés CSV et OFX](#import-de-relevés), lus dans le navigateur, avec récapitulatif, rapprochement des saisies et résolution des conflits.
+
+**Lot 5 (cashflow) :** [tableau de bord](#tableau-de-bord) avec filtres, chiffres clés, courbe de solde, entrées et sorties et répartition par tag. La section Investissements reste une page d'attente.
 
 - Mise en production : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)
 - Sécurité et risques connus : [Sécurité](#sécurité)
@@ -167,10 +169,12 @@ Elles sont validées au démarrage : l'application refuse de démarrer si une va
 | Dossier | Contenu |
 |---|---|
 | `tests/unit/` | Logique pure, chiffrement, validation, configuration |
-| `tests/integration/` | Authentification, contrôles d'accès, Server Actions, comptes, tags, moteur de règles, import, compte joint, migrations, sur des bases SQLite jetables |
+| `tests/integration/` | Authentification, contrôles d'accès, Server Actions, comptes, tags, moteur de règles, import, tableau de bord, compte joint, migrations, sur des bases SQLite jetables |
 | `tests/ui/` | Composants, gabarits et pages (Testing Library, jsdom) |
 
 Les réponses de GitHub sont simulées : aucun test n'appelle un service externe et aucun identifiant réel n'est nécessaire. Le rapport détaillé est écrit dans `coverage/`.
+
+Une **clé React en double** fait échouer le test qui la provoque (`tests/helpers/setup.ts`) : React ne la signale qu'en console, et seulement en développement.
 
 **Relevés de test :** le dépôt est public. Les tests n'utilisent que des relevés **inventés**, qui reprennent la forme des exports. N'y copiez jamais une ligne d'un vrai relevé.
 
@@ -212,8 +216,8 @@ src/
   hooks/                hooks React
   providers/            fournisseurs de contexte (thème, messages de confirmation)
   lib/                  env, crypto, prisma, money, input-filters, accounts/, tags/, rules/,
-                        transactions/, import/, auth/, joint-accounts/, passkeys/, security/,
-                        validations/
+                        transactions/, import/, dashboard/, auth/, joint-accounts/, passkeys/,
+                        security/, validations/
   proxy.ts              politique de sécurité du contenu des pages
   instrumentation.ts    validation de l'environnement au démarrage
 tests/                  unit/, integration/, ui/, helpers/
@@ -228,7 +232,7 @@ docs/                   documentation de mise en production
 |---|---|
 | Nom | Obligatoire, 80 caractères au plus, chiffré en base |
 | Type | Courant, Professionnel, Épargne, PEA, PEE ou Cryptoactifs |
-| Périmètre | Personnel ou Professionnel (il servira à la bascule du futur tableau de bord) |
+| Périmètre | Personnel ou Professionnel (la bascule du [tableau de bord](#tableau-de-bord) s'en sert) |
 | Solde initial | En euros, négatif possible. Obligatoire pour les comptes courant, professionnel et d'épargne. Enregistré en centimes, jusqu'à 21 474 836,47 € |
 | Date de départ | Entre 1970 et aujourd'hui |
 
@@ -245,7 +249,7 @@ docs/                   documentation de mise en production
 | Compte joint, propriétaire | « Transformer » devient « Arrêter le partage » ; la suppression est grisée |
 | Compte joint, membre | Copier l'identifiant, quitter le compte joint |
 | Compte archivé | « Archiver » devient « Réactiver » ; pas de partage |
-- **Archivage :** le compte passe à `isActive = false`, sans rien effacer, et peut être réactivé. Les demandes de partage en attente sont annulées. **Les futurs calculs devront ignorer les comptes archivés.**
+- **Archivage :** le compte passe à `isActive = false`, sans rien effacer, et peut être réactivé. Les demandes de partage en attente sont annulées. **Les calculs ignorent les comptes archivés**, et les futurs devront faire de même.
 - **Suppression définitive :** la personne saisit le nom du compte. Elle est refusée tant que le compte est partagé : le propriétaire arrête d'abord le partage. Elle efface aussi les transactions, les positions, les valorisations, les demandes de partage et les règles visant ce compte.
 
 ### Tags (`/regles-tags`, onglet Tags)
@@ -305,7 +309,7 @@ Les libellés et les mots-clés étant chiffrés, la base ne peut pas les cherch
 
 ### Virement interne
 
-Avec un compte crédité, deux mouvements miroirs sont créés (`-X` et `+X`, type `INTERNAL_TRANSFER`), reliés par `transferId`. Sans lui, seul le débit est créé. **Les futurs totaux devront exclure ce type.**
+Avec un compte crédité, deux mouvements miroirs sont créés (`-X` et `+X`, type `INTERNAL_TRANSFER`), reliés par `transferId`. Sans lui, seul le débit est créé. **Les totaux de dépenses et de reçus excluent ce type** ; les soldes le comptent.
 
 | Action sur un mouvement lié | Effet |
 |---|---|
@@ -391,6 +395,60 @@ Une saisie ne confirme **qu'une ligne**. À la fusion, elle devient `RECONCILED`
 
 Il n'existe **pas d'annulation d'un import** : une opération importée se masque ou se supprime une à une. Relisez le récapitulatif avant de valider.
 
+## Tableau de bord
+
+La page d'accueil (`/`) réunit les comptes **courants, professionnels et d'épargne** actifs dont vous êtes membre. Les PEA, PEE, cryptoactifs et comptes archivés n'y figurent pas. Les montants sont en euros.
+
+### Filtres
+
+Chaque réglage recalcule aussitôt les chiffres et les graphiques : le navigateur fait les calculs, sans nouvel appel au serveur. Les réglages ne sont pas conservés d'une visite à l'autre.
+
+| Réglage | Détail |
+|---|---|
+| Période | 7 jours, 30 jours (par défaut), 90 jours ou 1 an (365 jours), aujourd'hui compris, ou **Personnalisé** : deux dates comprises, sans date future, dix ans au plus |
+| Périmètre | Tout, Perso ou Pro : coche les comptes de ce périmètre. La bascule suit ensuite les cases, et s'éteint si elles ne correspondent à aucune position. **Elle n'est proposée que si un compte du tableau de bord est au périmètre professionnel** (le type « Professionnel » ne suffit pas) |
+| Comptes | Une case par compte |
+| Tags | Vos tags, ceux d'un référent déjà présents sur un compte joint, et **Non catégorisé** |
+
+Un compte ou un tag créé ensuite est coché d'office. Sur ordinateur, les cases s'ouvrent dans un menu qui laisse le tableau de bord visible ; sur mobile, elles sont réunies sur un écran.
+
+**Un tag décoché agit sur les flux, jamais sur les soldes :** il filtre les dépenses, les reçus, la part de plaisir, les camemberts et les entrées et sorties, mais ni la courbe ni le solde actuel. Un bandeau le rappelle.
+
+### Chiffres clés
+
+| Chiffre | Calcul |
+|---|---|
+| Solde actuel cumulé | Somme des soldes des comptes cochés, calculés comme sur la page « Comptes ». La part due à des opérations datées après aujourd'hui est précisée |
+| Total dépensé | Mouvements négatifs de la période, virements internes exclus, comparés à la période de même durée qui la précède. Sans dépense auparavant, aucun pourcentage |
+| Total reçu | Mouvements positifs, virements internes exclus |
+| Part de plaisir | Dépenses aux tags de nature « Plaisir » sur le total dépensé ; « — » sans dépense |
+
+Les flux comptent les opérations confirmées, rapprochées et saisies, hors opérations masquées, **même antérieures à la date de départ du compte** : elles ont bien eu lieu, même si le solde initial les contient déjà.
+
+### Graphiques
+
+- **Solde total :** solde à la clôture de chaque jour, virements internes compris. Chaque compte part de son solde initial à sa date de départ. **Avant, il n'est pas compté** et rien n'est reconstitué à rebours : la courbe fait alors une marche, **sans repère ni note**. Un compte joint compte pour son solde entier.
+  - Au-dessus : le solde à la fin de la période et sa variation. La variation additionne les mouvements de la période ; **le solde initial d'un compte entré en cours de route n'en fait pas partie**, car ce n'est pas un gain. L'écran ne le précise pas.
+  - La courbe est lissée sans jamais dépasser deux jours voisins : un lissage ordinaire dessinerait des soldes qui n'ont pas existé.
+  - Elle ne porte ni axe, ni date, ni montant. La ligne pointillée marque le solde de départ de la période, et un point le plus haut solde. Au survol, un trait et une infobulle donnent la date et le solde.
+- **Entrées et sorties :** une paire de barres par jour jusqu'à 45 jours, par semaine (du lundi au dimanche) jusqu'à 180, par mois au-delà. Les intervalles des extrémités sont limités à la période. Les virements internes sont exclus. Comme la courbe, le graphique ne porte ni axe, ni date, ni montant : le survol les donne. Le bouton « Afficher / Masquer le détail des flux » est mémorisé dans le `localStorage` ; le graphique est affiché par défaut.
+- **Camemberts :** dépenses et reçus par tag, sous leur total en grand. Chaque part a un contour vif sur un dégradé, et une pastille de pourcentage à partir de 8 %. « Non catégorisé » est en gris, en dernier. Les pourcentages, arrondis au dixième, totalisent toujours 100 %. Toucher une part ou sa ligne liste ses opérations, par 50, dans une [fenêtre ou un écran](#fenêtres-et-écrans) ; chaque nom de compte mène à son historique.
+- Les valeurs de la courbe et des barres se lisent au survol, au doigt ou au clavier (flèches, Origine, Fin).
+
+### Selon la largeur
+
+| Largeur | Présentation |
+|---|---|
+| Moins de 768 px | Solde global, **reste du mois en cours** (reçu moins dépensé depuis le 1er, quelle que soit la période choisie, filtres de comptes et de tags compris) et part de plaisir ; puis la courbe et le camembert des dépenses. Les reçus et les entrées et sorties sont derrière « Voir plus de détails » |
+| De 768 à 1 023 px | Les quatre chiffres clés sur deux colonnes, libellés courts, graphiques empilés : le menu latéral laisse trop peu de place |
+| À partir de 1 024 px | Camemberts côte à côte et libellés complets ; les quatre chiffres clés sur une rangée à partir de 1 280 px |
+
+### Fonctionnement
+
+- Le serveur lit tout l'historique et envoie des **sommes par compte, jour, tag et sens**, sans libellé (`lib/dashboard/queries.ts`). Les calculs sont des fonctions pures, en centimes entiers (`lib/dashboard/metrics.ts`).
+- Les graphiques sont dessinés en SVG et en CSS, **sans bibliothèque**.
+- Les couleurs des graphiques et de la rangée de périodes sont dans `globals.css` (`--chart-*`, `--segment-*`). Celles de la courbe et des barres sont vérifiées pour chaque thème. En thème sombre, le vert et le rouge des barres restent proches pour certaines formes de daltonisme : la place des barres, la légende, l'infobulle et un tableau pour les lecteurs d'écran les distinguent aussi. La couleur d'un tag est la vôtre ; la légende le nomme toujours.
+
 ## Interface
 
 ### Découpage atomique
@@ -433,7 +491,7 @@ Les pages de `src/app/` lisent les données et composent organismes et gabarits.
 - Après un succès, la fenêtre se ferme et une confirmation s'affiche. Après un refus, elle reste ouverte avec le message et la saisie.
 - La liste n'étant plus visible, **le titre ou la description nomme l'élément visé** (compte, tag, règle, passkey, adresse).
 - Pour le « retour », une entrée est ajoutée à l'historique à l'ouverture, sans changer d'adresse (`hooks/use-history-dialog.ts`). Un écran n'a donc pas d'adresse propre : recharger la page le referme.
-- Restent dans la page : les formulaires toujours visibles (nouvelle passkey, nouvel email autorisé), la liste repliable des comptes archivés et les actions en un clic.
+- Restent dans la page : les formulaires toujours visibles (nouvelle passkey, nouvel email autorisé), la liste repliable des comptes archivés et les actions en un clic. Sur le tableau de bord, les détails repliés du mobile y restent aussi, et les filtres à cases s'ouvrent sur ordinateur dans un menu, pour voir les chiffres changer.
 
 ### Gestes sur mobile
 
@@ -628,6 +686,17 @@ Un compte joint utilise les tags d'une seule personne, le **référent** (`Accou
 | Fichier piégé ou démesuré | Aucune bibliothèque tierce de lecture ; limites de taille et de lignes ; le contenu est affiché comme du texte |
 | Corps de requête volumineux | La limite des Server Actions passe de 1 à 2 Mo (`next.config.ts`), pour toutes les actions |
 
+### Tableau de bord
+
+| Risque | Protection |
+|---|---|
+| Voir les montants d'un compte dont on n'est pas membre | Chaque lecture filtre sur l'appartenance, le type et l'état du compte ; le détail d'une part ignore tout autre compte demandé (testé) |
+| Libellés exposés dans la page | La page ne reçoit que des sommes, sans aucun libellé. Les libellés ne sont déchiffrés et envoyés que pour la part ouverte |
+| Comptes, tags ou dates visibles dans des journaux | Aucun filtre dans l'adresse ; le détail passe par une Server Action (POST) |
+| Découvrir les tags privés du référent d'un compte joint | Seuls les tags déjà présents sur un compte partagé sont envoyés ; de leur nature, uniquement s'ils sont « Plaisir » |
+| Données financières laissées sur un appareil partagé | Le `localStorage` ne retient que l'affichage du détail des flux |
+| Demande de détail fabriquée | Dates, identifiants, sens et nombre de lignes validés (`lib/validations/dashboard.ts`) |
+
 ### Limite de débit
 
 En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 demandes de connexion par 10 secondes et par adresse IP). Les compteurs sont enregistrés en base (table `RateLimit`) : ils sont **communs à toutes les instances** du serveur.
@@ -664,6 +733,8 @@ En production, Better-Auth limite les appels à `/api/auth/*` (par exemple 3 dem
 | Un très long relevé peut dépasser la durée permise à une fonction Vercel ou à une transaction Turso | Non mesuré sur Vercel ni Turso | Rien n'est alors écrit : importer des périodes plus courtes |
 | Sur un compte joint, chaque membre peut modifier ou supprimer toutes les opérations, sans trace de l'auteur | Choix retenu : droits égaux ; le schéma n'enregistre pas l'auteur | N'inviter que des personnes de confiance. Un journal des modifications permettrait de savoir qui a fait quoi |
 | La recherche déchiffre l'historique d'un compte jusqu'à trouver assez de lignes | La base ne peut pas chercher dans un texte chiffré | À mesurer sur un long historique ; au besoin, imposer une plage de dates |
+| Le tableau de bord lit tout l'historique à chaque affichage et l'envoie, regroupé, au navigateur : la page s'alourdit avec les années | Le solde d'une période dépend de tout ce qui la précède, et les filtres agissent sans attendre le serveur | Non mesuré sur Vercel ni Turso. Au besoin, calculer le solde d'ouverture sur le serveur et n'envoyer que la période |
+| Sur un compte joint, la part de plaisir et la liste des tags apprennent à l'autre membre lesquels des tags visibles du référent sont « Plaisir » | L'indicateur en a besoin | Seule cette précision est envoyée. N'inviter que des personnes de confiance |
 | Au changement de référent (activation ou fin d'un compte joint), les libellés de substitution posés par les règles de l'ancien référent restent visibles par l'autre personne | Seuls les tags sont détachés à ces moments | Ne rien écrire de privé dans un libellé d'un compte partagé. **À traiter :** recalculer alors les transactions non corrigées avec les règles du nouveau référent |
 | Les montants, les dates, les types de compte et les noms des tags sont en clair dans la base | Choix du schéma : les calculs et les tris en ont besoin | Limiter l'accès à la base ; ne rien écrire de sensible dans un nom de tag |
 | Une règle très large sur un long historique peut dépasser la durée permise à une fonction Vercel | Chaque transaction doit être déchiffrée, et chaque nouveau libellé rechiffré | Réenregistrer la règle termine le travail sans risque. À mesurer sur un long historique ; au besoin, traiter le recalcul en tâche de fond |

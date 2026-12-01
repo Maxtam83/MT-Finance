@@ -30,6 +30,11 @@ export function formatCents(cents: number): string {
   return EURO_FORMAT.format(cents / 100);
 }
 
+/** Montant précédé de son signe, par exemple « +12,50 € » ; zéro n'en a pas. */
+export function formatSignedCents(cents: number): string {
+  return `${cents > 0 ? "+" : ""}${formatCents(cents)}`;
+}
+
 /** Montant tel qu'on le saisit, pour préremplir un champ : « -1234,56 ». */
 export function formatCentsForInput(cents: number): string {
   const absolute = Math.abs(cents);
