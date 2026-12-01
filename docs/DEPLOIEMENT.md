@@ -100,7 +100,7 @@ https://<domaine>/api/auth/callback/google
 | `GITHUB_CLIENT_ID` et `GITHUB_CLIENT_SECRET` | Application GitHub de production, si vous utilisez GitHub |
 | `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` | Client Google de production, si vous utilisez Google |
 
-5. Choisissez pour les fonctions une région proche de celle de la base Turso (réglages du projet, section des fonctions).
+5. Choisissez pour les fonctions une région proche de celle de la base Turso (réglages du projet, section des fonctions), par exemple `dub1` (Dublin) pour une base en `aws-eu-west-1`. La région par défaut, `iad1` (Washington), ralentit chaque accès à la base. Un changement ne vaut qu'après un nouveau déploiement. Dans l'en-tête de réponse `X-Vercel-Id` de `/login` (`cdg1::iad1::…`), le deuxième code est celui de la région d'exécution.
 6. Déployez.
 
 `prisma generate` est lancé par le script `postinstall`.
