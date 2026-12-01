@@ -575,6 +575,10 @@ L'animation :
 - fonctionne en CSS et SVG, sans JavaScript ni bibliothèque, et sans bloquer les clics ;
 - est désactivée si le système demande de **réduire les animations**.
 
+### Retour de la connexion Google sur téléphone
+
+Dans la PWA sur Android, la page de choix du compte Google peut s'ouvrir en largeur d'ordinateur, et l'application gardait ensuite cette largeur jusqu'à une actualisation. À chaque chargement, `ViewportGuard` recharge donc **une seule fois** un téléphone (écran de moins de 768 px) dont la mise en page fait au moins 768 px. Si la largeur reste la même, par exemple avec la version pour ordinateur demandée volontairement, rien d'autre ne se passe. La page de Google elle-même ne peut pas être modifiée.
+
 ## Sécurité
 
 ### Accès

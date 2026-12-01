@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { SplashScreen } from "@/components/organisms/splash-screen";
 import { ThemeProvider } from "@/providers/theme-provider";
+import { ViewportGuard } from "@/providers/viewport-guard";
 import "./globals.css";
 
 // Police déclarée par maxime-tamarin.fr, hébergée avec l'application.
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <ThemeProvider nonce={nonce}>
           <SplashScreen />
           {children}
+          <ViewportGuard />
         </ThemeProvider>
       </body>
     </html>
