@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   listEntryAccounts: vi.fn(),
   getAccountOverview: vi.fn(),
   listHistory: vi.fn(),
+  getDashboardData: vi.fn(),
   allowedEmails: vi.fn(),
   users: vi.fn(),
   nonce: { current: null as string | null },
@@ -93,6 +94,8 @@ vi.mock("@/lib/tags/queries", () => ({ listTags: mocks.listTags }));
 vi.mock("@/actions/import", () => ({}));
 vi.mock("@/lib/import/queries", () => ({ listImportAccounts: mocks.listImportAccounts }));
 vi.mock("@/actions/transactions", () => ({}));
+vi.mock("@/actions/dashboard", () => ({}));
+vi.mock("@/lib/dashboard/queries", () => ({ getDashboardData: mocks.getDashboardData }));
 vi.mock("@/lib/transactions/queries", () => ({
   listEntryAccounts: mocks.listEntryAccounts,
   getAccountOverview: mocks.getAccountOverview,
@@ -116,6 +119,7 @@ beforeEach(() => {
   mocks.listTags.mockResolvedValue([]);
   mocks.listEntryAccounts.mockResolvedValue([]);
   mocks.listHistory.mockResolvedValue({ rows: [], hasMore: false });
+  mocks.getDashboardData.mockResolvedValue({ accounts: [], tags: [], movements: [] });
   mocks.listRules.mockResolvedValue([]);
   mocks.listRuleAccounts.mockResolvedValue([]);
   mocks.listImportAccounts.mockResolvedValue([]);
@@ -256,6 +260,7 @@ describe("pages protégées", () => {
       expect(mocks.listAccountSummaries).not.toHaveBeenCalled();
       expect(mocks.listPasskeys).not.toHaveBeenCalled();
       expect(mocks.countOtherSessions).not.toHaveBeenCalled();
+      expect(mocks.getDashboardData).not.toHaveBeenCalled();
     },
   );
 
@@ -275,6 +280,29 @@ describe("pages protégées", () => {
 
     expect(mocks.listReceivedRequests).toHaveBeenCalledWith("a@x.fr");
     expect(mocks.listAccountSummaries).toHaveBeenCalledWith("u1");
+  });
+
+  test("calcule le tableau de bord avec les seules données de la personne connectée", async () => {
+    mocks.getDashboardData.mockResolvedValue({
+      accounts: [
+        {
+          id: "a1",
+          name: "Courant",
+          type: "CHECKING",
+          scope: "PERSONAL",
+          isShared: false,
+          initialBalance: 12_300,
+          startDay: "2026-01-01",
+        },
+      ],
+      tags: [],
+      movements: [],
+    });
+
+    render(await DashboardPage());
+
+    expect(mocks.getDashboardData).toHaveBeenCalledWith("u1");
+    expect(screen.getByRole("group", { name: "Solde actuel cumulé" })).toHaveTextContent("123,00");
   });
 
   test("signale sur l'accueil les demandes en attente", async () => {

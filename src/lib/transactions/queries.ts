@@ -16,7 +16,7 @@ import type { HistoryFilters } from "@/lib/validations/transaction";
 
 /** Lignes déchiffrées à la fois pendant une recherche, pour borner la mémoire. */
 export const SEARCH_BATCH_SIZE = 500;
-const UNREADABLE_LABEL = "Libellé illisible";
+export const UNREADABLE_LABEL = "Libellé illisible";
 const DAY_IN_MS = 86_400_000;
 
 export interface TagOption {

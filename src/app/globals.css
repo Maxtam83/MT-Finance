@@ -46,6 +46,18 @@
   --color-halo-slate: var(--halo-slate);
   --color-halo-glow: var(--halo-glow);
 
+  /* Graphiques : couleurs vérifiées pour chaque thème (contraste et daltonisme). */
+  --color-chart-balance: var(--chart-balance);
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
+  --color-chart-uncategorized: var(--chart-uncategorized);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-pill: var(--chart-pill);
+
+  /* Rangée de boutons en pilule : sa piste et la position choisie. */
+  --color-segment-track: var(--segment-track);
+  --color-segment-active: var(--segment-active);
+
   --shadow-glow: 0 0 18px var(--glow);
   --shadow-card: 0 18px 40px -24px var(--card-shadow);
 
@@ -92,6 +104,14 @@
   --gradient-from: #0284c7;
   --gradient-via: #0366d9;
   --gradient-to: #0476fb;
+  --chart-balance: #0366d9;
+  --chart-income: #059669;
+  --chart-expense: #b91c1c;
+  --chart-uncategorized: #8591a5;
+  --chart-grid: rgb(55 85 95 / 0.14);
+  --chart-pill: rgb(232 239 246 / 0.82);
+  --segment-track: #e8eff6;
+  --segment-active: #ffffff;
 }
 
 .dark {
@@ -127,6 +147,14 @@
   --gradient-from: #38bdf8;
   --gradient-via: #1085ec;
   --gradient-to: #0476fb;
+  --chart-balance: #1085ec;
+  --chart-income: #14a37f;
+  --chart-expense: #d9534f;
+  --chart-uncategorized: #64748b;
+  --chart-grid: rgb(148 163 184 / 0.14);
+  --chart-pill: rgb(27 34 43 / 0.8);
+  --segment-track: #141a21;
+  --segment-active: #2a333d;
 }
 
 /* Panneau translucide : cartes, navigation et en-têtes. */
