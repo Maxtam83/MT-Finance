@@ -462,6 +462,13 @@ Les flux comptent les opérations confirmées, rapprochées et saisies, hors op�
 
 Les pages de `src/app/` lisent les données et composent organismes et gabarits. ESLint bloque tout import vers une couche supérieure. `components.json` place les nouveaux composants shadcn dans `atoms/`.
 
+### Chargement des pages
+
+Chaque page protégée est calculée par le serveur à la demande. Au changement de page, `src/app/(app)/loading.tsx` affiche aussitôt une silhouette (`PageSkeleton`) à la place du contenu ; la navigation reste utilisable. Elle ne couvre pas l'ouverture de l'application, pendant que la mise en page protégée lit la session.
+
+- **Droits :** chaque page appelle toujours `requireAuth()` ou `requireAdmin()` avant de lire ses données. La réponse ayant déjà commencé, une redirection ou une page introuvable est transmise dans le flux : le code HTTP peut alors rester `200`.
+- **JavaScript :** Next.js le découpe déjà par page. Les graphiques n'utilisent aucune bibliothèque externe : les charger à part n'est pas utile.
+
 ### Champs de saisie
 
 **Règle :** un champ qui attend une donnée d'un format précis ne laisse écrire que ce format.
@@ -574,6 +581,10 @@ L'animation :
 - se joue à chaque chargement complet (ouverture, actualisation, retour après connexion), mais pas en changeant de page dans l'application ;
 - fonctionne en CSS et SVG, sans JavaScript ni bibliothèque, et sans bloquer les clics ;
 - est désactivée si le système demande de **réduire les animations**.
+
+### Retour de la connexion Google sur téléphone
+
+Dans la PWA sur Android, la page de choix du compte Google peut s'ouvrir en largeur d'ordinateur, et l'application gardait ensuite cette largeur jusqu'à une actualisation. À chaque chargement, `ViewportGuard` recharge donc **une seule fois** un téléphone (écran de moins de 768 px) dont la mise en page fait au moins 768 px. Si la largeur reste la même, par exemple avec la version pour ordinateur demandée volontairement, rien d'autre ne se passe. La page de Google elle-même ne peut pas être modifiée.
 
 ## Sécurité
 
