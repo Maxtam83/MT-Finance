@@ -930,8 +930,245 @@ describe("historique", () => {
   });
 });
 
+describe("actions en lot", () => {
+  /**
+   * Envoie une action en lot ; chaque identifiant devient un champ répété. Les espaces
+   * insécables des messages sont ramenées à des espaces, pour des attentes lisibles.
+   */
+  const bulk = async (ids: string[], fields: Record<string, string>) => {
+    const data = formData({ accountId: "perso", ...fields });
+    for (const id of ids) data.append("transactionIds", id);
+    const result = await actions.bulkTransactions(initialActionState, data);
+    return "message" in result ? { ...result, message: result.message.replace(/\s/g, " ") } : result;
+  };
+  const rowOf = (id: string) => prisma.transaction.findUniqueOrThrow({ where: { id } });
+  const exists = async (id: string) => (await prisma.transaction.count({ where: { id } })) === 1;
+
+  /** Trois saisies manuelles : `a`, `b` et `c`. */
+  async function addManual() {
+    for (const id of ["a", "b", "c"]) {
+      await prisma.transaction.create({
+        data: {
+          id,
+          accountId: "perso",
+          amount: -1000,
+          date: new Date("2026-03-10T00:00:00Z"),
+          type: "EXPENSE",
+          status: "MANUAL",
+          rawLabel: encrypt(`Saisie ${id}`),
+        },
+      });
+    }
+  }
+
+  test("pose un tag sur plusieurs opérations, qui ne sont plus recalculées par les règles", async () => {
+    await addManual();
+
+    expect(await bulk(["a", "b"], { operation: "tag", tagId: "courses" })).toEqual({
+      status: "success",
+      message: "2 opérations modifiées.",
+    });
+
+    expect(await rowOf("a")).toMatchObject({ tagId: "courses", isManualEdit: true });
+    expect(await rowOf("b")).toMatchObject({ tagId: "courses", isManualEdit: true });
+    expect(await rowOf("c")).toMatchObject({ tagId: null, isManualEdit: false });
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  test("retire le tag quand aucun n'est donné", async () => {
+    await addManual();
+    await bulk(["a", "b"], { operation: "tag", tagId: "courses" });
+
+    expect(await bulk(["a"], { operation: "tag", tagId: "" })).toEqual({
+      status: "success",
+      message: "1 opération modifiée.",
+    });
+
+    expect((await rowOf("a")).tagId).toBeNull();
+    expect((await rowOf("b")).tagId).toBe("courses");
+  });
+
+  test("refuse le tag d'une autre personne, sans rien modifier", async () => {
+    await addManual();
+
+    expect(await bulk(["a"], { operation: "tag", tagId: "secret" })).toEqual({
+      status: "error",
+      message: "Tag indisponible sur ce compte.",
+    });
+
+    expect(await rowOf("a")).toMatchObject({ tagId: null, isManualEdit: false });
+  });
+
+  test("pose, puis retire, un libellé chiffré séparément sur chaque opération", async () => {
+    await addManual();
+
+    expect(await bulk(["a", "b"], { operation: "label", customLabel: "  Sorties  " })).toEqual({
+      status: "success",
+      message: "2 opérations modifiées.",
+    });
+
+    const [first, second] = [await rowOf("a"), await rowOf("b")];
+    expect(tryDecrypt(first.customLabel!)).toBe("Sorties");
+    expect(tryDecrypt(second.customLabel!)).toBe("Sorties");
+    expect(first.customLabel).not.toBe(second.customLabel);
+    expect(first.isManualEdit).toBe(true);
+    // Le libellé d'origine n'est jamais touché.
+    expect(tryDecrypt(first.rawLabel)).toBe("Saisie a");
+
+    await bulk(["a", "b"], { operation: "label", customLabel: "" });
+    expect((await rowOf("a")).customLabel).toBeNull();
+    expect((await rowOf("b")).customLabel).toBeNull();
+  });
+
+  test("compte les opérations ignorées : autre compte, masquée, introuvable", async () => {
+    await addManual();
+    await addImported("masquee", { hiddenAt: new Date() });
+    await prisma.transaction.create({
+      data: {
+        id: "ailleurs",
+        accountId: "livret",
+        amount: -500,
+        date: new Date("2026-03-10T00:00:00Z"),
+        type: "EXPENSE",
+        status: "MANUAL",
+        rawLabel: encrypt("Autre compte"),
+      },
+    });
+
+    expect(
+      await bulk(["a", "masquee", "ailleurs", "inconnue"], { operation: "tag", tagId: "courses" }),
+    ).toEqual({ status: "success", message: "1 opération modifiée. 3 autres ignorées." });
+
+    expect((await rowOf("masquee")).tagId).toBeNull();
+    expect((await rowOf("ailleurs")).tagId).toBeNull();
+    expect(await bulk(["inconnue"], { operation: "label", customLabel: "X" })).toEqual({
+      status: "error",
+      message: "Opération introuvable.",
+    });
+  });
+
+  test("n'envoie qu'une fois une opération sélectionnée deux fois", async () => {
+    await addManual();
+
+    expect(await bulk(["a", "a"], { operation: "tag", tagId: "courses" })).toMatchObject({
+      message: "1 opération modifiée.",
+    });
+  });
+
+  test("refuse un compte archivé ou d'une autre personne", async () => {
+    await addManual();
+    await prisma.account.update({ where: { id: "perso" }, data: { isActive: false } });
+    expect(await bulk(["a"], { operation: "tag", tagId: "courses" })).toEqual({
+      status: "error",
+      message: "Compte indisponible.",
+    });
+    expect(await bulk(["a"], { operation: "delete", mode: "delete" })).toEqual({
+      status: "error",
+      message: "Opération introuvable.",
+    });
+
+    await prisma.account.update({ where: { id: "perso" }, data: { isActive: true } });
+    signInAs("mallory");
+    expect(await bulk(["a"], { operation: "label", customLabel: "X" })).toEqual({
+      status: "error",
+      message: "Compte indisponible.",
+    });
+    expect(await bulk(["a"], { operation: "delete", mode: "delete" })).toMatchObject({
+      message: "Opération introuvable.",
+    });
+    expect(await exists("a")).toBe(true);
+    expect(await rowOf("a")).toMatchObject({ tagId: null, customLabel: null });
+  });
+
+  test("supprime plusieurs saisies, et leur virement lié avec elles", async () => {
+    await addManual();
+    await transfer();
+    const sent = await prisma.transaction.findFirstOrThrow({ where: { accountId: "perso", type: "INTERNAL_TRANSFER" } });
+
+    expect(await bulk(["a", "b", sent.id], { operation: "delete", mode: "delete" })).toEqual({
+      status: "success",
+      message: "3 opérations supprimées.",
+    });
+
+    expect(await prisma.transaction.count({ where: { accountId: "livret" } })).toBe(0);
+    expect(await exists("c")).toBe(true);
+    expect(await exists("a")).toBe(false);
+  });
+
+  test("masque les opérations importées et supprime les saisies du même lot", async () => {
+    await addManual();
+    await addImported("releve");
+
+    expect(await bulk(["a", "releve"], { operation: "delete", mode: "hide" })).toEqual({
+      status: "success",
+      message: "2 opérations retirées.",
+    });
+
+    expect(await exists("a")).toBe(false);
+    expect((await rowOf("releve")).hiddenAt).not.toBeNull();
+  });
+
+  test("supprime pour de bon une opération importée si on le demande", async () => {
+    await addImported("releve");
+
+    await bulk(["releve"], { operation: "delete", mode: "delete" });
+
+    expect(await exists("releve")).toBe(false);
+  });
+
+  test("ignore un virement dont l'autre compte est archivé, sans arrêter les autres", async () => {
+    await addManual();
+    await transfer();
+    const sent = await prisma.transaction.findFirstOrThrow({ where: { accountId: "perso", type: "INTERNAL_TRANSFER" } });
+    await prisma.account.update({ where: { id: "livret" }, data: { isActive: false } });
+
+    expect(await bulk(["a", sent.id], { operation: "delete", mode: "delete" })).toEqual({
+      status: "success",
+      message: "1 opération supprimée. 1 autre ignorée.",
+    });
+    expect(await exists(sent.id)).toBe(true);
+
+    expect(await bulk([sent.id], { operation: "delete", mode: "delete" })).toMatchObject({
+      status: "error",
+      message: expect.stringContaining("compte archivé"),
+    });
+  });
+
+  test("valide la demande avant d'agir", async () => {
+    await addManual();
+    const many = Array.from({ length: 5001 }, (_, index) => `id${index}`);
+
+    expect(await bulk([], { operation: "tag", tagId: "courses" })).toEqual({
+      status: "error",
+      message: "Sélectionnez au moins une opération.",
+    });
+    expect(await bulk(many, { operation: "tag", tagId: "courses" })).toMatchObject({
+      message: "Trop d'opérations sélectionnées.",
+    });
+    expect(await bulk(["a"], { operation: "inconnue" })).toMatchObject({
+      message: "Action en lot inconnue.",
+    });
+    expect(await bulk(["a"], { operation: "delete", mode: "" })).toMatchObject({
+      message: "Choisissez entre masquer et supprimer.",
+    });
+    expect(await bulk(["a"], { operation: "label", customLabel: "x".repeat(201) })).toMatchObject({
+      message: "La saisie est limitée à 200 caractères.",
+    });
+    expect(await bulk(["a b"], { operation: "tag", tagId: "courses" })).toMatchObject({
+      message: "Identifiant invalide.",
+    });
+    expect(await rowOf("a")).toMatchObject({ tagId: null });
+  });
+});
+
 describe("accès", () => {
-  test.each(["createTransaction", "updateTransaction", "removeTransaction", "restoreTransaction"] as const)(
+  test.each([
+    "createTransaction",
+    "updateTransaction",
+    "removeTransaction",
+    "restoreTransaction",
+    "bulkTransactions",
+  ] as const)(
     "%s exige une session",
     async (name) => {
       requestState.cookie = "";

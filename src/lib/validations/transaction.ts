@@ -91,6 +91,42 @@ export const transactionRemovalSchema = z.object({
   mode: z.enum(REMOVAL_MODES, { error: "Choisissez entre masquer et supprimer." }),
 });
 
+const SELECTION_REQUIRED = "Sélectionnez au moins une opération.";
+
+/** Opérations visées par une action en lot : un compte, sans doublon. */
+const bulkTargetShape = {
+  accountId: idSchema,
+  transactionIds: z
+    .array(idSchema, { error: SELECTION_REQUIRED })
+    .min(1, SELECTION_REQUIRED)
+    .max(HISTORY_MAX_ROWS, "Trop d'opérations sélectionnées.")
+    .transform((ids) => [...new Set(ids)]),
+};
+
+export const bulkTransactionSchema = z.discriminatedUnion(
+  "operation",
+  [
+    // Un tag vide retire le tag, un libellé vide retire le libellé de substitution.
+    z.object({ ...bulkTargetShape, operation: z.literal("tag"), tagId: optionalIdSchema }),
+    z.object({
+      ...bulkTargetShape,
+      operation: z.literal("label"),
+      customLabel: z.preprocess(
+        emptyAsNull,
+        singleLineText(TRANSACTION_LABEL_MAX_LENGTH, "Indiquez un libellé.").nullable(),
+      ),
+    }),
+    z.object({
+      ...bulkTargetShape,
+      operation: z.literal("delete"),
+      mode: z.enum(REMOVAL_MODES, { error: "Choisissez entre masquer et supprimer." }),
+    }),
+  ],
+  { error: "Action en lot inconnue." },
+);
+
+export type BulkTransactionInput = z.infer<typeof bulkTransactionSchema>;
+
 // Une borne de filtre peut être ancienne ou future, contrairement à une saisie.
 const boundSchema = z.preprocess(
   emptyAsNull,

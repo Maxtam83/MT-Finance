@@ -2,6 +2,7 @@
 
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/atoms/button";
+import { Checkbox } from "@/components/atoms/checkbox";
 import { ActionDialog } from "@/components/molecules/action-dialog";
 import { GestureRow } from "@/components/molecules/gesture-row";
 import { RestoreTransactionButton } from "@/components/molecules/restore-transaction-button";
@@ -21,12 +22,20 @@ interface TransactionRowProps {
   today: string;
   /** Faux sur un compte archivé : l'historique se consulte seulement. */
   isWritable: boolean;
+  /** Présent pendant la sélection en lot : la ligne se coche au lieu de s'ouvrir. */
+  selection?: { isSelected: boolean; onToggle: () => void };
 }
 
 const ROW_CLASSES = "px-4 py-3";
 
 /** Une ligne de l'historique, avec ce qu'on peut en faire. */
-export function TransactionRow({ transaction, tags, today, isWritable }: TransactionRowProps) {
+export function TransactionRow({
+  transaction,
+  tags,
+  today,
+  isWritable,
+  selection,
+}: TransactionRowProps) {
   const { id, rawLabel, customLabel, amount, date, isHidden, transfer } = transaction;
   const title = customLabel ?? rawLabel;
   const label = `l'opération ${title} du ${formatDate(date)}`;
@@ -38,6 +47,24 @@ export function TransactionRow({ transaction, tags, today, isWritable }: Transac
       <li className={`${ROW_CLASSES} flex flex-col gap-2`}>
         <TransactionSummary transaction={transaction} />
         {isWritable ? <RestoreTransactionButton transactionId={id} label={label} /> : null}
+      </li>
+    );
+  }
+
+  if (selection) {
+    return (
+      <li className={selection.isSelected ? "bg-brand/10" : undefined}>
+        <label className={`${ROW_CLASSES} flex cursor-pointer items-start gap-3`}>
+          <Checkbox
+            checked={selection.isSelected}
+            onCheckedChange={selection.onToggle}
+            aria-label={`Sélectionner ${label}`}
+            className="mt-1"
+          />
+          <div className="min-w-0 flex-1">
+            <TransactionSummary transaction={transaction} />
+          </div>
+        </label>
       </li>
     );
   }

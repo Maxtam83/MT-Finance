@@ -16,8 +16,13 @@ import {
   writableAccounts,
 } from "@/lib/transactions/access";
 import type { AccountContext } from "@/lib/transactions/access";
+import { countLabel } from "@/lib/format";
 import type { RemovalMode } from "@/lib/transactions/constants";
-import type { TransactionEditInput, TransactionInput } from "@/lib/validations/transaction";
+import type {
+  BulkTransactionInput,
+  TransactionEditInput,
+  TransactionInput,
+} from "@/lib/validations/transaction";
 
 const ACCOUNT_UNAVAILABLE = "Compte indisponible.";
 const TRANSACTION_UNAVAILABLE = "Opération introuvable.";
@@ -312,4 +317,107 @@ export async function restoreHiddenTransaction(
     }
     return "Opération restaurée.";
   });
+}
+
+/** Accord d'un participe passé féminin avec le nombre d'opérations. */
+function agree(count: number, singular: string): string {
+  return count > 1 ? `${singular}s` : singular;
+}
+
+/** Bilan d'une action en lot ; les opérations laissées de côté sont comptées à part. */
+function summarizeBulk(done: number, total: number, participle: string): string {
+  const left = total - done;
+  const head = `${countLabel(done, "opération")} ${agree(done, participle)}.`;
+  // Introuvables, masquées entre-temps, ou verrouillées par un virement lié.
+  return left === 0 ? head : `${head} ${countLabel(left, "autre")} ${agree(left, "ignorée")}.`;
+}
+
+/**
+ * Pose, change ou retire le tag, ou le libellé de substitution, de plusieurs
+ * opérations d'un même compte. Comme une modification à la main, elle les protège
+ * des règles. Les opérations masquées ou devenues inaccessibles sont ignorées.
+ */
+export async function updateManyTransactions(
+  userId: string,
+  input: Exclude<BulkTransactionInput, { operation: "delete" }>,
+): Promise<ActionState> {
+  const account = await findAccountContext(userId, input.accountId);
+  if (!account?.isActive) return failure(ACCOUNT_UNAVAILABLE);
+  if (
+    input.operation === "tag" &&
+    input.tagId !== null &&
+    !(await isTagAllowed(userId, account, input.tagId))
+  ) {
+    return failure(TAG_REFUSED);
+  }
+
+  const where = (ids: string[]) => ({
+    id: { in: ids },
+    accountId: account.id,
+    hiddenAt: null,
+    account: writableAccounts(userId),
+  });
+  const results =
+    input.operation === "tag"
+      ? [
+          await prisma.transaction.updateMany({
+            where: where(input.transactionIds),
+            data: { tagId: input.tagId, isManualEdit: true },
+          }),
+        ]
+      : // Chaque libellé est chiffré séparément : deux valeurs identiques ne se reconnaissent pas.
+        await prisma.$transaction(
+          input.transactionIds.map((id) =>
+            prisma.transaction.updateMany({
+              where: where([id]),
+              data: {
+                customLabel: input.customLabel === null ? null : encrypt(input.customLabel),
+                isManualEdit: true,
+              },
+            }),
+          ),
+        );
+
+  const done = results.reduce((sum, { count }) => sum + count, 0);
+  if (done === 0) return failure(TRANSACTION_UNAVAILABLE);
+  return success(summarizeBulk(done, input.transactionIds.length, "modifiée"));
+}
+
+/**
+ * Supprime ou masque plusieurs opérations d'un même compte. Seules les opérations
+ * importées peuvent être masquées : les saisies sont supprimées. Chaque opération
+ * est traitée comme seule, avec son virement lié ; un refus n'arrête pas les autres.
+ */
+export async function removeManyTransactions(
+  userId: string,
+  accountId: string,
+  transactionIds: string[],
+  mode: RemovalMode,
+  now: Date = new Date(),
+): Promise<ActionState> {
+  const rows = await prisma.transaction.findMany({
+    where: {
+      id: { in: transactionIds },
+      accountId,
+      hiddenAt: null,
+      account: writableAccounts(userId),
+    },
+    select: { id: true, importHash: true },
+  });
+
+  let done = 0;
+  const refusals: string[] = [];
+  for (const { id, importHash } of rows) {
+    const result = await removeOwnTransaction(
+      userId,
+      id,
+      mode === "hide" && importHash !== null ? "hide" : "delete",
+      now,
+    );
+    if (result.status === "error") refusals.push(result.message);
+    else done += 1;
+  }
+
+  if (done === 0) return failure(refusals[0] ?? TRANSACTION_UNAVAILABLE);
+  return success(summarizeBulk(done, transactionIds.length, mode === "hide" ? "retirée" : "supprimée"));
 }

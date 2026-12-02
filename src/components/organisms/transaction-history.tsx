@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, SlidersHorizontal } from "lucide-react";
+import { ListChecks, Search, SlidersHorizontal } from "lucide-react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/atoms/button";
 import { Input } from "@/components/atoms/input";
@@ -8,7 +8,9 @@ import { ActionDialog } from "@/components/molecules/action-dialog";
 import { EmptyState } from "@/components/molecules/empty-state";
 import { HistoryFiltersForm } from "@/components/organisms/history-filters-form";
 import { TransactionRow } from "@/components/organisms/transaction-row";
+import { TransactionSelectionBar } from "@/components/organisms/transaction-selection-bar";
 import { countFilters, useHistorySearch } from "@/hooks/use-history-search";
+import { useRowSelection } from "@/hooks/use-row-selection";
 import {
   HISTORY_MAX_ROWS,
   HISTORY_STATUS_LABELS,
@@ -41,6 +43,9 @@ export function TransactionHistory({
     initial,
   );
   const filterCount = countFilters(criteria);
+  const selection = useRowSelection(page.rows.map((transaction) => transaction.id));
+  // Les opérations masquées se restaurent une à une ; un compte archivé se consulte seulement.
+  const canSelect = isWritable && criteria.status !== "hidden" && page.rows.length > 0;
 
   /** Lance la recherche saisie. */
   function onSearch(event: FormEvent<HTMLFormElement>) {
@@ -49,7 +54,11 @@ export function TransactionHistory({
   }
 
   return (
-    <section aria-label="Historique des opérations" className="flex flex-col gap-4">
+    <section
+      aria-label="Historique des opérations"
+      // De la place sous la dernière ligne : la barre d'actions la recouvrirait.
+      className={`flex flex-col gap-4 ${selection.isActive ? "pb-32" : ""}`}
+    >
       <div className="flex gap-2">
         {/* `post` : même sans script, le texte cherché ne passerait pas dans l'adresse. */}
         <form role="search" method="post" onSubmit={onSearch} className="flex min-w-0 flex-1 gap-2">
@@ -92,6 +101,19 @@ export function TransactionHistory({
             />
           )}
         </ActionDialog>
+        {canSelect && !selection.isActive ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="px-4"
+            aria-label="Sélectionner des opérations"
+            onClick={selection.start}
+          >
+            <ListChecks aria-hidden />
+            <span className="hidden sm:inline">Sélectionner</span>
+          </Button>
+        ) : null}
       </div>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {isLoading ? "Recherche en cours…" : null}
@@ -104,7 +126,11 @@ export function TransactionHistory({
       )}
       {page.rows.length > 0 ? (
         <>
-          {isWritable && criteria.status !== "hidden" ? (
+          {selection.isActive ? (
+            <p className="text-sm text-muted-foreground">
+              Cochez les opérations à traiter ensemble : tag, libellé ou suppression.
+            </p>
+          ) : isWritable && criteria.status !== "hidden" ? (
             <p className="text-sm text-muted-foreground md:hidden">
               Touchez une opération pour la modifier, glissez vers la gauche pour la supprimer.
             </p>
@@ -120,6 +146,14 @@ export function TransactionHistory({
                 tags={tagChoices}
                 today={today}
                 isWritable={isWritable}
+                selection={
+                  selection.isActive
+                    ? {
+                        isSelected: selection.isSelected(transaction.id),
+                        onToggle: () => selection.toggle(transaction.id),
+                      }
+                    : undefined
+                }
               />
             ))}
           </ul>
@@ -139,6 +173,17 @@ export function TransactionHistory({
             Afficher plus
           </Button>
         </div>
+      ) : null}
+      {selection.isActive ? (
+        <TransactionSelectionBar
+          accountId={accountId}
+          transactionIds={selection.selectedIds}
+          shownCount={page.rows.length}
+          tags={tagChoices}
+          onSelectAll={selection.selectAll}
+          onClear={selection.clear}
+          onFinish={selection.finish}
+        />
       ) : null}
     </section>
   );

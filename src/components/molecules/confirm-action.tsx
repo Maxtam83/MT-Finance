@@ -14,8 +14,8 @@ type ButtonVariant = ComponentProps<typeof Button>["variant"];
 
 export interface ConfirmationSettings {
   action: FormServerAction;
-  /** Champs cachés envoyés à l'action. */
-  fields: Readonly<Record<string, string>>;
+  /** Champs cachés envoyés à l'action ; une liste envoie le champ une fois par valeur. */
+  fields: Readonly<Record<string, string | readonly string[]>>;
   /** Conséquence rappelée avant la confirmation. */
   warning: string;
   confirmLabel: string;
@@ -57,9 +57,11 @@ export function ConfirmForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      {Object.entries(fields).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      {Object.entries(fields).flatMap(([name, value]) =>
+        [value].flat().map((single) => (
+          <input key={`${name}:${single}`} type="hidden" name={name} value={single} />
+        )),
+      )}
       <p className="text-sm">{warning}</p>
       {choices}
       <div className="flex flex-wrap gap-2">

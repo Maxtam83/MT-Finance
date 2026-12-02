@@ -8,11 +8,14 @@ import { listHistory } from "@/lib/transactions/queries";
 import type { HistoryPage } from "@/lib/transactions/queries";
 import {
   createManualTransaction,
+  removeManyTransactions,
   removeOwnTransaction,
   restoreHiddenTransaction,
+  updateManyTransactions,
   updateOwnTransaction,
 } from "@/lib/transactions/service";
 import {
+  bulkTransactionSchema,
   historyFilterSchema,
   transactionEditSchema,
   transactionFormSchema,
@@ -114,6 +117,28 @@ export async function restoreTransaction(
   if (!parsed.success) return validationFailure(parsed.error);
 
   const result = await restoreHiddenTransaction(user.id, parsed.data.transactionId);
+  refreshPages();
+  return result;
+}
+
+/** Tag, libellé ou suppression appliqués d'un coup aux opérations sélectionnées d'un compte. */
+export async function bulkTransactions(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const { user } = await requireAuth();
+
+  const parsed = bulkTransactionSchema.safeParse({
+    ...readFields(formData, ["accountId", "operation", "tagId", "customLabel", "mode"]),
+    transactionIds: formData.getAll("transactionIds"),
+  });
+  if (!parsed.success) return validationFailure(parsed.error);
+
+  const input = parsed.data;
+  const result =
+    input.operation === "delete"
+      ? await removeManyTransactions(user.id, input.accountId, input.transactionIds, input.mode)
+      : await updateManyTransactions(user.id, input);
   refreshPages();
   return result;
 }
