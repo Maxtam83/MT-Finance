@@ -133,7 +133,7 @@ model Rule {
   userId            String
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  pattern           String   // [CHIFFRÉ AES-256]
+  pattern           String   // [CHIFFRÉ AES-256] mots-clés, un par ligne
   replacementLabel  String?  // [CHIFFRÉ AES-256]
   priority          Int      @default(0)
 

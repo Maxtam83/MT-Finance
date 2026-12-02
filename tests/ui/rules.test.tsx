@@ -96,6 +96,14 @@ describe("liste des règles", () => {
     }
   });
 
+  test("liste tous les mots-clés d'une règle, séparés par un point médian", () => {
+    const { container } = render(
+      <RuleDescription rule={{ ...rule, pattern: "mcdo\nburger king\nkfc" }} />,
+    );
+
+    expect(lines(container)[0]).toBe("Mots-clés : mcdo · burger king · kfc");
+  });
+
   test("n'indique le compte que si la règle en vise un", () => {
     const { container, rerender } = render(<RuleDescription rule={rule} />);
     expect(container).not.toHaveTextContent("Compte :");
@@ -131,7 +139,7 @@ describe("liste des règles", () => {
   test.each([
     ["inactive" as const, /^Inactive : sur ce compte joint/],
     ["empty" as const, /^Sans effet : /],
-    ["unreadable" as const, /^Illisible : son mot-clé/],
+    ["unreadable" as const, /^Illisible : ses mots-clés/],
   ])("signale une règle « %s » avec une phrase d'explication", (status, note) => {
     render(
       <RuleDescription
@@ -164,7 +172,7 @@ describe("création d'une règle", () => {
     renderPanel([]);
 
     await user.click(screen.getByRole("button", { name: "Nouvelle règle" }));
-    await user.type(screen.getByLabelText("Mot-clé détecté dans le libellé bancaire"), "uber");
+    await user.type(screen.getByLabelText("Mots-clés détectés dans le libellé bancaire"), "uber");
     await user.selectOptions(screen.getByLabelText("Compte visé"), "a1");
     await user.selectOptions(screen.getByLabelText("Tag à associer"), "t1");
     await user.type(screen.getByLabelText("Libellé de substitution (facultatif)"), "Trajet");
@@ -180,13 +188,29 @@ describe("création d'une règle", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  test("envoie plusieurs mots-clés, un par ligne", async () => {
+    mocks.createRule.mockResolvedValue(done("Règle enregistrée."));
+    const user = userEvent.setup();
+    renderPanel([]);
+
+    await user.click(screen.getByRole("button", { name: "Nouvelle règle" }));
+    const patterns = screen.getByLabelText("Mots-clés détectés dans le libellé bancaire");
+    expect(patterns).toHaveAccessibleDescription(/Un mot-clé par ligne/);
+    await user.type(patterns, "mcdo{Enter}burger king{Enter}kfc");
+    await user.selectOptions(screen.getByLabelText("Tag à associer"), "t1");
+    await user.click(screen.getByRole("button", { name: "Créer la règle" }));
+
+    await waitFor(() => expect(mocks.createRule).toHaveBeenCalled());
+    expect(sentFields(mocks.createRule).pattern).toBe("mcdo\nburger king\nkfc");
+  });
+
   test("propose de marquer les opérations reconnues comme virements internes", async () => {
     mocks.createRule.mockResolvedValue(done("Règle enregistrée."));
     const user = userEvent.setup();
     renderPanel([]);
 
     await user.click(screen.getByRole("button", { name: "Nouvelle règle" }));
-    await user.type(screen.getByLabelText("Mot-clé détecté dans le libellé bancaire"), "FR76 0000");
+    await user.type(screen.getByLabelText("Mots-clés détectés dans le libellé bancaire"), "FR76 0000");
     const transfer = screen.getByRole("checkbox", { name: "Virement interne" });
     expect(transfer).not.toBeChecked();
     expect(transfer).toHaveAccessibleDescription(/Un IBAN fait un mot-clé précis/);
@@ -225,7 +249,7 @@ describe("création d'une règle", () => {
     const user = userEvent.setup();
     renderPanel([]);
     await user.click(screen.getByRole("button", { name: "Nouvelle règle" }));
-    await user.type(screen.getByLabelText("Mot-clé détecté dans le libellé bancaire"), "uber");
+    await user.type(screen.getByLabelText("Mots-clés détectés dans le libellé bancaire"), "uber");
 
     await user.click(screen.getByRole("button", { name: "Créer la règle" }));
 
@@ -286,7 +310,7 @@ describe("modification d'une règle", () => {
       expect(screen.getByRole("dialog")).toHaveAccessibleDescription("Règle 1, illisible.");
       expect(screen.getByLabelText("Compte visé")).toHaveValue("a9");
       expect(screen.getByRole("option", { name: option })).toBeInTheDocument();
-      expect(screen.getByLabelText("Mot-clé détecté dans le libellé bancaire")).toHaveValue("");
+      expect(screen.getByLabelText("Mots-clés détectés dans le libellé bancaire")).toHaveValue("");
       expect(screen.getByLabelText("Tag à associer")).toHaveValue("");
     },
   );

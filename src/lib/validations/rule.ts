@@ -3,8 +3,10 @@ import {
   RULE_LABEL_MAX_LENGTH,
   RULE_PATTERN_MAX_LENGTH,
   RULE_PATTERN_MIN_LENGTH,
+  RULE_PATTERNS_MAX_COUNT,
 } from "@/lib/rules/constants";
 import { normalizeForMatch } from "@/lib/rules/matching";
+import { joinPatterns, splitPatterns } from "@/lib/rules/patterns";
 import { idSchema } from "@/lib/validations/id";
 import { singleLineText } from "@/lib/validations/text";
 
@@ -15,12 +17,44 @@ function emptyAsNull(value: unknown): unknown {
 
 const optionalIdSchema = z.preprocess(emptyAsNull, idSchema.nullable());
 
+const MISSING_PATTERN = "Indiquez un mot-clé.";
+
+const keywordSchema = singleLineText(RULE_PATTERN_MAX_LENGTH, MISSING_PATTERN).refine(
+  (keyword) => normalizeForMatch(keyword).length >= RULE_PATTERN_MIN_LENGTH,
+  `Le mot-clé doit compter au moins ${RULE_PATTERN_MIN_LENGTH} caractères.`,
+);
+
+/**
+ * Mots-clés saisis un par ligne. Le résultat est le texte enregistré : sans doublon
+ * (« Mcdo » et « mcdo » comptent pour un seul), un mot-clé par ligne.
+ */
+const patternsSchema = z
+  .string({ error: MISSING_PATTERN })
+  .transform(splitPatterns)
+  .pipe(
+    z
+      .array(keywordSchema)
+      .min(1, MISSING_PATTERN)
+      .max(
+        RULE_PATTERNS_MAX_COUNT,
+        `Une règle compte au plus ${RULE_PATTERNS_MAX_COUNT} mots-clés.`,
+      ),
+  )
+  .transform((keywords) => {
+    const seen = new Set<string>();
+    return joinPatterns(
+      keywords.filter((keyword) => {
+        const key = normalizeForMatch(keyword);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }),
+    );
+  });
+
 export const ruleFormSchema = z
   .object({
-    pattern: singleLineText(RULE_PATTERN_MAX_LENGTH, "Indiquez un mot-clé.").refine(
-      (pattern) => normalizeForMatch(pattern).length >= RULE_PATTERN_MIN_LENGTH,
-      `Le mot-clé doit compter au moins ${RULE_PATTERN_MIN_LENGTH} caractères.`,
-    ),
+    pattern: patternsSchema,
     accountId: optionalIdSchema,
     tagId: optionalIdSchema,
     replacementLabel: z.preprocess(

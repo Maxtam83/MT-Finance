@@ -1,13 +1,14 @@
 import { ArrowLeftRight, CaseSensitive, Info, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { ColorDot } from "@/components/atoms/color-dot";
+import { splitPatterns } from "@/lib/rules/patterns";
 import type { RuleStatus, RuleSummary } from "@/lib/rules/queries";
 
 /** Explication affichée quand une règle n'agit pas. */
 const STATUS_NOTES: Record<Exclude<RuleStatus, "active">, string> = {
   inactive: "Inactive : sur ce compte joint, seules les règles du référent s'appliquent.",
   empty: "Sans effet : ajoutez un tag, un libellé ou le virement interne, ou supprimez cette règle.",
-  unreadable: "Illisible : son mot-clé ne peut plus être déchiffré.",
+  unreadable: "Illisible : ses mots-clés ne peuvent plus être déchiffrés.",
 };
 
 /** Un élément de la ligne de détail : son repère visuel, puis sa valeur. */
@@ -39,6 +40,7 @@ function RuleDetail({
  */
 export function RuleDescription({ rule }: { rule: RuleSummary }) {
   const { pattern, replacementLabel, accountId, accountName, tag, isTransfer, status } = rule;
+  const keywords = pattern === null ? [] : splitPatterns(pattern);
   const hasDetails = tag !== null || replacementLabel !== null || isTransfer || accountId !== null;
 
   return (
@@ -48,8 +50,8 @@ export function RuleDescription({ rule }: { rule: RuleSummary }) {
           "Règle illisible"
         ) : (
           <>
-            <span className="sr-only">Mot-clé : </span>
-            {pattern}
+            <span className="sr-only">{keywords.length > 1 ? "Mots-clés" : "Mot-clé"} : </span>
+            {keywords.join(" · ")}
           </>
         )}
       </p>

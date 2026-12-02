@@ -154,6 +154,40 @@ describe("création d'une règle", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/regles-tags");
   });
 
+  test("reconnaît chacun des mots-clés d'une même règle", async () => {
+    const mcdo = await addTransaction("perso", "CB MCDONALDS PARIS");
+    const king = await addTransaction("perso", "CB BURGER KING LYON");
+    const kfc = await addTransaction("perso", "CB KFC NICE");
+    const other = await addTransaction("perso", "CB CARREFOUR");
+
+    expect(
+      await create({ pattern: "mcdonalds\nburger king\nkfc", tagId: "loisirs" }),
+    ).toMatchObject({ message: "Règle enregistrée — 3 transactions passées mises à jour." });
+
+    expect((await read(mcdo)).tagId).toBe("loisirs");
+    expect((await read(king)).tagId).toBe("loisirs");
+    expect((await read(kfc)).tagId).toBe("loisirs");
+    expect(await read(other)).toEqual(NOTHING);
+    const [summary] = await listRules(people.alice.id);
+    expect(summary?.pattern).toBe("mcdonalds\nburger king\nkfc");
+  });
+
+  test("retire l'effet d'un mot-clé supprimé de la règle", async () => {
+    const kept = await addTransaction("perso", "CB KFC NICE");
+    const dropped = await addTransaction("perso", "CB BURGER KING LYON");
+    await create({ pattern: "kfc\nburger king", tagId: "loisirs" });
+    const [ruleId = ""] = await ruleIds();
+
+    await run("updateRule", { ...fields({ pattern: "kfc", tagId: "loisirs" }), ruleId });
+
+    expect((await read(kept)).tagId).toBe("loisirs");
+    expect(await read(dropped)).toEqual(NOTHING);
+  });
+
+  test("ne recalcule rien pour une règle sans mot-clé lisible", async () => {
+    expect(await reapplyRules(people.alice.id, [{ pattern: " \n ", accountId: null }])).toBe(0);
+  });
+
   test("chiffre différemment deux libellés identiques et garde le libellé bancaire", async () => {
     const first = await addTransaction("perso", "PRLV SEPA FREE TELECOM 849302");
     const second = await addTransaction("perso", "PRLV SEPA FREE TELECOM 849303");

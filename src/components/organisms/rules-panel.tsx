@@ -26,7 +26,7 @@ export function RulesPanel({ rules, tags, accounts }: RulesPanelProps) {
   return (
     <section aria-label="Règles" className="flex flex-col gap-4">
       <p className="max-w-2xl text-sm text-muted-foreground">
-        Une règle cherche son mot-clé dans le libellé de la banque, sans tenir compte des majuscules
+        Une règle cherche un ou plusieurs mots-clés dans le libellé de la banque, sans tenir compte des majuscules
         ni des accents, sur tous les comptes si aucun n&apos;est indiqué. En cas de conflit, la plus
         haute l&apos;emporte. Le passé est mis à jour, sauf vos corrections manuelles.
       </p>

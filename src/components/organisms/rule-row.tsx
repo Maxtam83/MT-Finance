@@ -11,6 +11,7 @@ import { RuleForm } from "@/components/organisms/rule-form";
 import type { RuleChoices } from "@/components/organisms/rule-form";
 import type { RowReordering } from "@/hooks/use-drag-reorder";
 import { quote } from "@/lib/format";
+import { splitPatterns } from "@/lib/rules/patterns";
 import type { RuleSummary } from "@/lib/rules/queries";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +31,7 @@ export function RuleRow({ rule, rank, isLast, tags, accounts, reordering }: Rule
   const subject =
     rule.pattern === null
       ? `Règle ${rank}, illisible.`
-      : `Règle ${rank} : contient ${quote(rule.pattern)}.`;
+      : `Règle ${rank} : contient ${splitPatterns(rule.pattern).map(quote).join(" ou ")}.`;
 
   /** Formulaire de modification, pour la fenêtre comme pour l'écran tactile. */
   function renderForm(close: () => void) {

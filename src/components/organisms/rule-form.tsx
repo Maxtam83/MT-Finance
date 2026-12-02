@@ -6,8 +6,13 @@ import { FormMessage } from "@/components/atoms/form-message";
 import { CheckboxField } from "@/components/molecules/checkbox-field";
 import { FormField } from "@/components/molecules/form-field";
 import { SelectField } from "@/components/molecules/select-field";
+import { TextareaField } from "@/components/molecules/textarea-field";
 import { useActionForm } from "@/hooks/use-action-form";
-import { RULE_LABEL_MAX_LENGTH, RULE_PATTERN_MAX_LENGTH } from "@/lib/rules/constants";
+import {
+  RULE_LABEL_MAX_LENGTH,
+  RULE_PATTERN_MAX_LENGTH,
+  RULE_PATTERNS_MAX_COUNT,
+} from "@/lib/rules/constants";
 import type { RuleAccount, RuleSummary } from "@/lib/rules/queries";
 import type { TagSummary } from "@/lib/tags/queries";
 import { useNotifyingAction } from "@/providers/feedback-provider";
@@ -47,13 +52,14 @@ export function RuleForm({ rule, tags, accounts, onClose }: RuleFormProps) {
   return (
     <form {...formProps} className="flex w-full flex-col gap-4">
       {rule ? <input type="hidden" name="ruleId" value={rule.id} /> : null}
-      <FormField
+      <TextareaField
         id={`rule-pattern-${suffix}`}
         name="pattern"
-        label="Mot-clé détecté dans le libellé bancaire"
-        placeholder="Ex. : carrefour"
+        label="Mots-clés détectés dans le libellé bancaire"
+        placeholder={"Ex. : mcdo\nburger king\nkfc"}
         defaultValue={rule?.pattern ?? ""}
-        maxLength={RULE_PATTERN_MAX_LENGTH}
+        hint={`Un mot-clé par ligne : la règle s'applique dès que l'un d'eux est reconnu (${RULE_PATTERNS_MAX_COUNT} au plus, ${RULE_PATTERN_MAX_LENGTH} caractères chacun).`}
+        rows={3}
         required
       />
       <SelectField

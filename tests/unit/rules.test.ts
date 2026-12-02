@@ -8,6 +8,7 @@ import {
 } from "@/lib/rules/matching";
 import type { OutcomeRule } from "@/lib/rules/matching";
 import { describeRetroactiveUpdate } from "@/lib/rules/messages";
+import { joinPatterns, splitPatterns } from "@/lib/rules/patterns";
 import { moveRuleSchema, ruleFormSchema } from "@/lib/validations/rule";
 
 /** Transaction d'un compte « a1 » portant ce libellé. */
@@ -155,6 +156,30 @@ describe("champs d'une règle", () => {
     expect(result.error?.issues[0]?.message).toBe(message);
   });
 
+  test("acceptent plusieurs mots-clés, un par ligne, sans ligne vide ni doublon", () => {
+    const parsed = ruleFormSchema.parse({
+      ...valid,
+      pattern: " McDo \r\n\n Burger King\nMCDO\nkfc ",
+    });
+
+    expect(parsed.pattern).toBe("McDo\nBurger King\nkfc");
+  });
+
+  test.each([
+    ["mcdo\na", "Le mot-clé doit compter au moins 2 caractères."],
+    [`mcdo\n${"a".repeat(101)}`, "La saisie est limitée à 100 caractères."],
+    ["mcdo\nkf\tc", "La saisie contient un caractère non autorisé."],
+    [" \n \n", "Indiquez un mot-clé."],
+    [
+      Array.from({ length: 21 }, (_, index) => `mot${index}`).join("\n"),
+      "Une règle compte au plus 20 mots-clés.",
+    ],
+  ])("refusent les mots-clés %j", (pattern, message) => {
+    const result = ruleFormSchema.safeParse({ ...valid, pattern });
+
+    expect(result.error?.issues[0]?.message).toBe(message);
+  });
+
   test("acceptent une règle qui ne fait que marquer un virement interne", () => {
     expect(ruleFormSchema.parse({ ...valid, tagId: "", isTransfer: "on" })).toMatchObject({
       tagId: null,
@@ -168,5 +193,14 @@ describe("champs d'une règle", () => {
   test("n'acceptent que deux sens de déplacement", () => {
     expect(moveRuleSchema.safeParse({ ruleId: "r1", direction: "up" }).success).toBe(true);
     expect(moveRuleSchema.safeParse({ ruleId: "r1", direction: "top" }).success).toBe(false);
+  });
+});
+
+describe("mots-clés d'une règle", () => {
+  test("se lisent ligne par ligne et se rejoignent sans perte", () => {
+    expect(splitPatterns(" mcdo\r\n\n burger king \nkfc")).toEqual(["mcdo", "burger king", "kfc"]);
+    expect(splitPatterns("")).toEqual([]);
+    expect(joinPatterns(["mcdo", "kfc"])).toBe("mcdo\nkfc");
+    expect(splitPatterns(joinPatterns(["a b", "c"]))).toEqual(["a b", "c"]);
   });
 });

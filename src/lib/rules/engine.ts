@@ -11,6 +11,7 @@ import {
   ruleMatches,
 } from "@/lib/rules/matching";
 import type { MatchRule, Outcome, OutcomeRule } from "@/lib/rules/matching";
+import { splitPatterns } from "@/lib/rules/patterns";
 import { RULE_ORDER, ruleAccountsFilter } from "@/lib/rules/scope";
 
 /*
@@ -30,6 +31,7 @@ const WRITE_BATCH_SIZE = 100;
 
 /** Partie d'une règle qui désigne les transactions à recalculer. */
 export interface RuleScope {
+  /** Mots-clés de la règle, un par ligne. */
   pattern: string;
   accountId: string | null;
 }
@@ -69,16 +71,17 @@ async function loadOutcomeRules(userId: string): Promise<OutcomeRule[]> {
     const pattern = tryDecrypt(rule.pattern);
     // Une règle illisible reste sans effet au lieu de bloquer les autres.
     if (pattern === null) return [];
-    return [
-      {
-        needle: normalizeForMatch(pattern),
-        accountId: rule.accountId,
-        tagId: rule.tagId,
-        replacementLabel:
-          rule.replacementLabel === null ? null : tryDecrypt(rule.replacementLabel),
-        isTransfer: rule.isTransfer,
-      },
-    ];
+    const replacementLabel =
+      rule.replacementLabel === null ? null : tryDecrypt(rule.replacementLabel);
+    // Chaque mot-clé devient une règle de même rang et de mêmes actions : une seule
+    // reconnaissance suffit, et la priorité entre règles reste celle de la liste.
+    return splitPatterns(pattern).map((keyword) => ({
+      needle: normalizeForMatch(keyword),
+      accountId: rule.accountId,
+      tagId: rule.tagId,
+      replacementLabel,
+      isTransfer: rule.isTransfer,
+    }));
   });
 }
 
@@ -181,10 +184,10 @@ async function runWrites(
 export async function reapplyRules(userId: string, scopes: readonly RuleScope[]): Promise<number> {
   if (scopes.length === 0) return 0;
 
-  const triggers = scopes.map(({ pattern, accountId }) => ({
-    needle: normalizeForMatch(pattern),
-    accountId,
-  }));
+  const triggers = scopes.flatMap(({ pattern, accountId }) =>
+    splitPatterns(pattern).map((keyword) => ({ needle: normalizeForMatch(keyword), accountId })),
+  );
+  if (triggers.length === 0) return 0;
   const rules = await loadOutcomeRules(userId);
   // Répété dans chaque écriture : une correction manuelle ou un changement de
   // référent survenu pendant le calcul empêche la mise à jour.
