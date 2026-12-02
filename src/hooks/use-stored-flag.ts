@@ -41,18 +41,29 @@ function subscribe(onChange: () => void): () => void {
 }
 
 /**
+ * Texte mémorisé dans le navigateur (`localStorage`), ou `null` tant qu'il n'y en a
+ * pas. Le serveur, qui ne le connaît pas, voit toujours `null`. La mise à jour
+ * reçoit la valeur la plus récente : deux changements rapprochés ne s'écrasent pas.
+ */
+export function useStoredText(key: string) {
+  const value = useSyncExternalStore(
+    subscribe,
+    () => read(key),
+    () => null,
+  );
+
+  return [value, (update: (current: string | null) => string) => write(key, update(read(key)))] as const;
+}
+
+/**
  * Réglage oui ou non mémorisé dans le navigateur (`localStorage`). Le serveur, qui
  * ne le connaît pas, affiche la valeur par défaut.
  */
 export function useStoredFlag(key: string, defaultValue: boolean) {
-  const value = useSyncExternalStore(
-    subscribe,
-    () => {
-      const stored = read(key);
-      return stored === null ? defaultValue : stored === "true";
-    },
-    () => defaultValue,
-  );
+  const [stored, store] = useStoredText(key);
 
-  return [value, (next: boolean) => write(key, String(next))] as const;
+  return [
+    stored === null ? defaultValue : stored === "true",
+    (next: boolean) => store(() => String(next)),
+  ] as const;
 }

@@ -13,6 +13,7 @@ import { TagBreakdownCard } from "@/components/organisms/tag-breakdown-card";
 import { useDashboardFilters } from "@/hooks/use-dashboard-filters";
 import {
   breakdownByTag,
+  buildAccountCurves,
   buildBalanceSeries,
   buildFlowBuckets,
   computeTotals,
@@ -26,6 +27,7 @@ import {
   previousPeriod,
 } from "@/lib/dashboard/period";
 import type { Period } from "@/lib/dashboard/period";
+import { accountColor } from "@/lib/dashboard/account-colors";
 import type { DashboardData } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +65,20 @@ export function Dashboard({ data, today }: { data: DashboardData; today: string 
   const totals = computeTotals(flows, data.tags);
   const length = describeLength(preset, period);
   const breakdownProps = { period, length, accountIds };
+  // Une courbe par compte n'a de sens qu'à partir de deux comptes cochés ; les couleurs
+  // suivent l'ordre de tous les comptes pour ne pas changer quand on en décoche un.
+  const curves =
+    selectedAccounts.length > 1
+      ? buildAccountCurves(selectedAccounts, data.movements, period).map(({ accountId, points }) => {
+          const index = data.accounts.findIndex((candidate) => candidate.id === accountId);
+          return {
+            key: accountId,
+            label: data.accounts[index]!.name,
+            color: accountColor(index),
+            points,
+          };
+        })
+      : [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -97,6 +113,9 @@ export function Dashboard({ data, today }: { data: DashboardData; today: string 
             <BalanceChartCard
               series={buildBalanceSeries(selectedAccounts, data.movements, period)}
               length={length}
+              curves={curves}
+              isSplit={filters.splitByAccount}
+              onSplitChange={filters.setSplitByAccount}
               className="md:order-1 lg:col-span-2"
             />
             <TagBreakdownCard

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { DEFAULT_PRESET, resolvePeriod } from "@/lib/dashboard/period";
+import { useMemo } from "react";
+import { useStoredText } from "@/hooks/use-stored-flag";
+import { resolvePeriod } from "@/lib/dashboard/period";
 import type { Period, PeriodPreset } from "@/lib/dashboard/period";
 import {
   excludedForScope,
@@ -11,6 +12,8 @@ import {
   UNCATEGORIZED_LABEL,
 } from "@/lib/dashboard/selection";
 import type { ScopeChoice } from "@/lib/dashboard/selection";
+import { DASHBOARD_FILTERS_KEY, parseSettings } from "@/lib/dashboard/stored-filters";
+import type { DashboardSettings } from "@/lib/dashboard/stored-filters";
 import type { DashboardData } from "@/lib/dashboard/types";
 
 /** Une case d'un filtre. */
@@ -32,17 +35,22 @@ export interface CheckFilter {
 }
 
 /**
- * Réglages du tableau de bord. Ils vivent dans la page, jamais dans l'adresse, et
- * tout est recalculé dans le navigateur à chaque changement.
+ * Réglages du tableau de bord. Ils sont mémorisés dans le navigateur (jamais dans
+ * l'adresse) et retrouvés à la visite suivante ; tout est recalculé à chaque
+ * changement. Le serveur et la première image affichent les réglages par défaut.
  */
 export function useDashboardFilters(data: DashboardData, today: string) {
-  const [preset, setPreset] = useState<PeriodPreset>(DEFAULT_PRESET);
-  const [custom, setCustom] = useState<Period>(() =>
-    resolvePeriod(DEFAULT_PRESET, { from: today, to: today }, today),
-  );
-  const [preferredScope, setPreferredScope] = useState<ScopeChoice>("all");
-  const [excludedAccounts, setExcludedAccounts] = useState<string[]>([]);
-  const [excludedTags, setExcludedTags] = useState<string[]>([]);
+  const [raw, store] = useStoredText(DASHBOARD_FILTERS_KEY);
+  const { preset, custom, scope: preferredScope, excludedAccounts, excludedTags, splitByAccount } =
+    useMemo(() => parseSettings(raw, today), [raw, today]);
+
+  /** Change des réglages à partir des plus récents, même enregistrés à l'instant. */
+  function update(change: (current: DashboardSettings) => Partial<DashboardSettings>) {
+    store((current) => {
+      const settings = parseSettings(current, today);
+      return JSON.stringify({ ...settings, ...change(settings) });
+    });
+  }
 
   const accountKeys = data.accounts.map((account) => account.id);
   const tagOptions: FilterOption[] = [
@@ -63,36 +71,36 @@ export function useDashboardFilters(data: DashboardData, today: string) {
       ...(account.isShared ? { hint: "Compte joint" } : {}),
     })),
     checkedKeys: new Set(accountKeys.filter((key) => !excludedAccounts.includes(key))),
-    toggle: (key) => setExcludedAccounts((current) => toggleKey(current, key)),
-    setAll: (isChecked) => setExcludedAccounts(isChecked ? [] : accountKeys),
+    toggle: (key) =>
+      update((current) => ({ excludedAccounts: toggleKey(current.excludedAccounts, key) })),
+    setAll: (isChecked) => update(() => ({ excludedAccounts: isChecked ? [] : accountKeys })),
   };
   const tagFilter: CheckFilter = {
     options: tagOptions,
     checkedKeys: new Set(
       tagOptions.map((option) => option.key).filter((key) => !excludedTagKeys.has(key)),
     ),
-    toggle: (key) => setExcludedTags((current) => toggleKey(current, key)),
-    setAll: (isChecked) => setExcludedTags(isChecked ? [] : tagOptions.map(({ key }) => key)),
+    toggle: (key) => update((current) => ({ excludedTags: toggleKey(current.excludedTags, key) })),
+    setAll: (isChecked) =>
+      update(() => ({ excludedTags: isChecked ? [] : tagOptions.map(({ key }) => key) })),
   };
 
   return {
     preset,
     custom,
     period: resolvePeriod(preset, custom, today),
-    choosePreset: setPreset,
+    choosePreset: (choice: PeriodPreset) => update(() => ({ preset: choice })),
     /** Applique des dates choisies, déjà vérifiées. */
-    applyCustom(period: Period) {
-      setCustom(period);
-      setPreset("custom");
-    },
+    applyCustom: (period: Period) => update(() => ({ custom: period, preset: "custom" })),
     /** Sans compte au périmètre professionnel, la bascule n'a rien à départager. */
     hasProAccount: data.accounts.some((account) => account.scope === "PRO"),
     scope: matchScope(data.accounts, excludedAccounts, preferredScope),
     /** Coche les comptes du périmètre et décoche les autres. */
-    chooseScope(scope: ScopeChoice) {
-      setPreferredScope(scope);
-      setExcludedAccounts(excludedForScope(data.accounts, scope));
-    },
+    chooseScope: (scope: ScopeChoice) =>
+      update(() => ({ scope, excludedAccounts: excludedForScope(data.accounts, scope) })),
+    /** Courbe de chaque compte en plus du solde total. */
+    splitByAccount,
+    setSplitByAccount: (isSplit: boolean) => update(() => ({ splitByAccount: isSplit })),
     accountFilter,
     tagFilter,
     selectedAccounts: data.accounts.filter((account) => accountFilter.checkedKeys.has(account.id)),

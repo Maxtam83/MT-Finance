@@ -20,6 +20,11 @@ interface ChartFrameProps {
   /** Hauteur du niveau de départ, tracé en pointillés. */
   referenceTop?: number;
   className?: string;
+  /**
+   * Détail placé sous le graphique, hors de la zone de lecture : il suit l'élément
+   * lu, ou le dernier au repos, sans recouvrir le dessin.
+   */
+  detail?: (index: number) => ReactNode;
   /** Dessin ; il reçoit l'élément visé. */
   children: (activeIndex: number | null) => ReactNode;
 }
@@ -48,12 +53,14 @@ export function ChartFrame({
   tooltip,
   referenceTop,
   className,
+  detail,
   children,
 }: ChartFrameProps) {
   const { index, handlers } = useChartCursor(count, indexAt);
   const read = index ?? count - 1;
 
   return (
+    <>
     <div
       {...handlers}
       role="slider"
@@ -108,5 +115,7 @@ export function ChartFrame({
         </div>
       )}
     </div>
+    {detail?.(read)}
+    </>
   );
 }

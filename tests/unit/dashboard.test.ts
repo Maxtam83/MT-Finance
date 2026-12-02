@@ -13,8 +13,11 @@ import {
   toLeftPercent,
   toTopPercent,
 } from "@/lib/dashboard/chart-geometry";
+import { accountColor, ACCOUNT_CURVE_COLORS } from "@/lib/dashboard/account-colors";
+import { defaultSettings, parseSettings } from "@/lib/dashboard/stored-filters";
 import {
   breakdownByTag,
+  buildAccountCurves,
   buildBalanceSeries,
   buildFlowBuckets,
   computeTotals,
@@ -589,5 +592,94 @@ describe("formats du tableau de bord", () => {
     expect(formatShortDay("2026-11-12")).toBe("12 nov.");
     expect(formatShortMonth("2026-11-12")).toBe("nov. 2026");
     expect(formatMonthName("2026-12-01")).toBe("décembre");
+  });
+});
+
+describe("courbe de chaque compte", () => {
+  const period = { from: "2026-11-01", to: "2026-11-03" };
+
+  test("donne le solde de chaque compte seul, sans rien avant son départ", () => {
+    const accounts = [
+      account("a", { initialBalance: 1000 }),
+      account("b", { initialBalance: 500, startDay: "2026-11-02" }),
+    ];
+    const movements = [move("2026-11-02", -200, null, "a"), move("2026-11-03", 100, null, "b")];
+
+    const curves = buildAccountCurves(accounts, movements, period);
+
+    expect(curves.map(({ accountId }) => accountId)).toEqual(["a", "b"]);
+    expect(curves[0]!.points.map(({ balance }) => balance)).toEqual([1000, 800, 800]);
+    expect(curves[1]!.points.map(({ balance }) => balance)).toEqual([null, 500, 600]);
+  });
+
+  test("attribue des couleurs qui se répètent au-delà de la palette", () => {
+    expect(accountColor(0)).toBe(ACCOUNT_CURVE_COLORS[0]);
+    expect(accountColor(ACCOUNT_CURVE_COLORS.length)).toBe(ACCOUNT_CURVE_COLORS[0]);
+    expect(accountColor(1)).not.toBe(accountColor(0));
+  });
+});
+
+describe("réglages mémorisés du tableau de bord", () => {
+  const today = "2026-12-01";
+  const saved = (change: Record<string, unknown>) => JSON.stringify(change);
+
+  test("sans rien d'enregistré, reprend les réglages par défaut", () => {
+    expect(parseSettings(null, today)).toEqual(defaultSettings(today));
+    expect(defaultSettings(today)).toMatchObject({ preset: "30d", scope: "all", splitByAccount: false });
+  });
+
+  test("relit des réglages complets", () => {
+    const settings = {
+      preset: "custom",
+      custom: { from: "2026-10-01", to: "2026-10-31" },
+      scope: "PRO",
+      excludedAccounts: ["a", "b"],
+      excludedTags: ["t1", "uncategorized"],
+      splitByAccount: true,
+    };
+
+    expect(parseSettings(saved(settings), today)).toEqual(settings);
+  });
+
+  test("ignore un texte illisible ou qui n'est pas un objet", () => {
+    for (const raw of ["pas du json", "[1]", "null", "12", ""]) {
+      expect(parseSettings(raw, today)).toEqual(defaultSettings(today));
+    }
+  });
+
+  test("remplace seulement les champs invalides", () => {
+    const settings = parseSettings(
+      saved({
+        preset: "2y",
+        custom: "dates",
+        scope: "AUTRE",
+        excludedAccounts: ["a", "a", "", 3, "x".repeat(65)],
+        excludedTags: "t1",
+        splitByAccount: "oui",
+      }),
+      today,
+    );
+
+    expect(settings).toEqual({ ...defaultSettings(today), excludedAccounts: ["a"] });
+  });
+
+  test("garde un préréglage valide même si les dates sont mauvaises", () => {
+    expect(parseSettings(saved({ preset: "7d", custom: { from: 1, to: 2 } }), today).preset).toBe("7d");
+    expect(parseSettings(saved({ preset: "7d", custom: null }), today).preset).toBe("7d");
+  });
+
+  test("abandonne des dates personnalisées devenues invalides, et leur préréglage", () => {
+    const future = { from: "2026-11-01", to: "2027-01-01" };
+    const settings = parseSettings(saved({ preset: "custom", custom: future, scope: "PRO" }), today);
+
+    expect(settings.preset).toBe("30d");
+    expect(settings.custom).toEqual(defaultSettings(today).custom);
+    expect(settings.scope).toBe("PRO");
+  });
+
+  test("borne la taille des listes relues", () => {
+    const many = Array.from({ length: 800 }, (_, index) => `id${index}`);
+
+    expect(parseSettings(saved({ excludedAccounts: many }), today).excludedAccounts).toHaveLength(500);
   });
 });

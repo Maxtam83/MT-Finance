@@ -5,7 +5,8 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Dashboard } from "@/components/organisms/dashboard";
 import { SHOW_FLOWS_KEY } from "@/components/organisms/cash-flow-card";
-import { useStoredFlag } from "@/hooks/use-stored-flag";
+import { useStoredFlag, useStoredText } from "@/hooks/use-stored-flag";
+import { DASHBOARD_FILTERS_KEY } from "@/lib/dashboard/stored-filters";
 import { addDays } from "@/lib/dashboard/period";
 import type {
   DashboardAccount,
@@ -80,6 +81,9 @@ const choice = (group: string, name: RegExp) =>
   within(screen.getByRole("group", { name: group })).getByRole("button", { name });
 
 const card = (name: string) => screen.getByRole("region", { name });
+
+/** Case qui ajoute la courbe de chaque compte. */
+const split = () => screen.getByRole("checkbox", { name: "Afficher la courbe de chaque compte" });
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -685,6 +689,16 @@ describe("entrées et sorties", () => {
 });
 
 describe("réglage mémorisé", () => {
+  test("un texte mémorisé est vu par le serveur comme absent", () => {
+    /** Affiche le texte lu. */
+    function Probe() {
+      const [value] = useStoredText("texte-serveur");
+      return <p>{String(value)}</p>;
+    }
+
+    expect(renderToString(<Probe />)).toBe("<p>null</p>");
+  });
+
   test("le serveur affiche la valeur par défaut", () => {
     /** Affiche la valeur lue. */
     function Probe() {
@@ -724,6 +738,153 @@ describe("réglage mémorisé", () => {
     act(() => result.current[1](true));
     expect(result.current[0]).toBe(true);
     expect(window.localStorage.getItem("reglage-interdit")).toBe("true");
+  });
+});
+
+describe("courbe de chaque compte", () => {
+  const slider = () => screen.getByRole("slider", { name: "Solde total jour par jour" });
+  const lines = () => document.querySelectorAll("[data-slot=chart-account-line]");
+
+  test("propose la case dès deux comptes cochés, décochée au départ", () => {
+    renderDashboard();
+
+    expect(split()).not.toBeChecked();
+    expect(lines()).toHaveLength(0);
+    expect(screen.queryByRole("list", { name: "Légende des courbes" })).not.toBeInTheDocument();
+  });
+
+  test("trace une courbe par compte coché, avec sa légende et ses soldes au survol", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await user.click(split());
+
+    expect(split()).toBeChecked();
+    expect(lines()).toHaveLength(3);
+    const legend = () => screen.getByRole("list", { name: "Légende des courbes" });
+    // Au repos, la légende donne le solde de clôture de chacun, le compte joint ayant démarré à 200 €.
+    expect(plain(legend().textContent)).toBe(
+      "Total2 485,00 €Compte courant1 835,00 €Compte pro450,00 €Compte joint200,00 €",
+    );
+
+    fireEvent.focus(slider());
+    fireEvent.keyDown(slider(), { key: "Home" });
+    // Le détail suit le jour lu sans passer par l'infobulle, qui recouvrirait la courbe.
+    expect(plain(legend().textContent)).not.toContain("2 485,00 €");
+    expect(plain(slider().querySelector("[data-slot=chart-tooltip]")?.textContent)).not.toContain(
+      "Compte courant",
+    );
+
+    await user.click(split());
+    expect(lines()).toHaveLength(0);
+  });
+
+  test("sans compte avant son départ, indique un solde inconnu à la légende", () => {
+    window.localStorage.setItem(DASHBOARD_FILTERS_KEY, JSON.stringify({ splitByAccount: true }));
+    renderDashboard();
+
+    fireEvent.focus(slider());
+    fireEvent.keyDown(slider(), { key: "Home" });
+
+    expect(plain(screen.getByRole("list", { name: "Légende des courbes" }).textContent)).toContain(
+      "Compte jointSolde inconnu",
+    );
+  });
+
+  test("ne la propose pas pour un seul compte coché", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+    await user.click(choice("Périmètre des comptes", /Pro/));
+
+    expect(screen.queryByRole("checkbox", { name: /courbe de chaque compte/ })).not.toBeInTheDocument();
+    expect(lines()).toHaveLength(0);
+  });
+
+  test("garde la couleur d'un compte quand un autre est décoché", async () => {
+    window.localStorage.setItem(DASHBOARD_FILTERS_KEY, JSON.stringify({ splitByAccount: true }));
+    const user = userEvent.setup();
+    renderDashboard();
+    const color = (key: string) =>
+      (document.querySelector(`[data-slot=chart-account-line][data-key=${key}]`) as SVGElement).style
+        .stroke;
+    const joint = color("joint");
+
+    await user.click(choice("Périmètre des comptes", /Perso/));
+
+    expect(lines()).toHaveLength(2);
+    expect(color("joint")).toBe(joint);
+  });
+});
+
+describe("réglages mémorisés du tableau de bord", () => {
+  test("retrouvent période, périmètre, comptes, tags et découpage à la visite suivante", async () => {
+    const user = userEvent.setup();
+    const first = renderDashboard();
+    await user.click(choice("Période", /7 derniers jours/));
+    await user.click(choice("Périmètre des comptes", /Perso/));
+    await user.click(split());
+    await user.click(screen.getByRole("button", { name: /^Tags\s*4\/4$/ }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Loyer" }));
+    await user.keyboard("{Escape}");
+    first.unmount();
+
+    renderDashboard();
+
+    expect(choice("Période", /7 derniers jours/)).toHaveAttribute("aria-pressed", "true");
+    expect(choice("Périmètre des comptes", /Perso/)).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Comptes\s*2\/3$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Tags\s*3\/4$/ })).toBeInTheDocument();
+    expect(split()).toBeChecked();
+  });
+
+  test("retrouvent aussi des dates personnalisées", async () => {
+    const user = userEvent.setup();
+    const first = renderDashboard();
+    await user.click(choice("Période", /Personnalisé/));
+    await screen.findByRole("dialog", { name: "Choisir la période" });
+    fireEvent.change(screen.getByLabelText("Date de début"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("Date de fin"), { target: { value: "2026-10-31" } });
+    await user.click(screen.getByRole("button", { name: "Appliquer" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    first.unmount();
+
+    renderDashboard();
+
+    expect(screen.getByText("Du 1 octobre 2026 au 31 octobre 2026")).toBeInTheDocument();
+    expect(choice("Période", /Personnalisé/)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("n'enregistrent rien dans l'adresse et laissent un compte créé depuis coché", async () => {
+    window.localStorage.setItem(
+      DASHBOARD_FILTERS_KEY,
+      JSON.stringify({ excludedAccounts: ["pro"], excludedTags: ["supprime"] }),
+    );
+    renderDashboard();
+
+    // Seul le compte décoché le reste : les trois autres, dont tout nouveau, sont cochés.
+    expect(screen.getByRole("button", { name: /^Comptes\s*2\/3$/ })).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+  });
+
+  test("repartent des valeurs par défaut si l'enregistrement est abîmé", () => {
+    window.localStorage.setItem(DASHBOARD_FILTERS_KEY, "{pas du json");
+    renderDashboard();
+
+    expect(choice("Période", /30 derniers jours/)).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Comptes\s*3\/3$/ })).toBeInTheDocument();
+  });
+
+  test("enchaînent deux changements rapprochés sans perdre le premier", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await user.click(choice("Période", /90 derniers jours/));
+    await user.click(split());
+
+    expect(JSON.parse(window.localStorage.getItem(DASHBOARD_FILTERS_KEY)!)).toMatchObject({
+      preset: "90d",
+      splitByAccount: true,
+    });
   });
 });
 

@@ -248,6 +248,27 @@ export function buildBalanceSeries(
   };
 }
 
+/** Courbe de solde d'un seul compte, sur les mêmes jours que la courbe du total. */
+export interface AccountCurve {
+  accountId: string;
+  points: BalancePoint[];
+}
+
+/**
+ * Solde de chaque compte jour par jour. Un compte n'a pas de solde avant son jour
+ * de départ : ses points restent alors vides plutôt que de montrer un zéro.
+ */
+export function buildAccountCurves(
+  accounts: readonly DashboardAccount[],
+  movements: readonly DashboardMovement[],
+  period: Period,
+): AccountCurve[] {
+  return accounts.map((account) => ({
+    accountId: account.id,
+    points: buildBalanceSeries([account], movements, period).points,
+  }));
+}
+
 export type Granularity = "day" | "week" | "month";
 
 /** Pas des barres, choisi pour qu'elles restent lisibles. */
