@@ -267,7 +267,7 @@ Supprimer un tag retire seulement l'étiquette : les transactions et les règles
 
 ### Moteur de règles (`/regles-tags`, onglet Règles)
 
-Une règle cherche un **mot-clé** (2 à 100 caractères) dans le libellé bancaire, sur tous les comptes ou sur un seul, puis pose un **tag**, un **libellé de substitution**, marque un **virement interne**, ou combine ces actions.
+Une règle cherche un ou plusieurs **mots-clés** (2 à 100 caractères chacun, 20 au plus, un par ligne : « mcdo », « burger king », « kfc » pour une même règle « Restauration ») dans le libellé bancaire, sur tous les comptes ou sur un seul, puis pose un **tag**, un **libellé de substitution**, marque un **virement interne**, ou combine ces actions.
 
 - **Recherche :** texte littéral (jamais une expression régulière), sans tenir compte des majuscules, des accents ni des espaces répétées : `peage` reconnaît `PÉAGE`.
 - **Priorité :** la règle la plus haute est la plus prioritaire ; une nouvelle règle se place en bas. Chaque action vient de la première règle qui la définit : une règle peut renommer pendant qu'une autre pose le tag.
@@ -287,7 +287,7 @@ Chaque changement s'applique aussitôt au passé, comptes archivés compris, et 
 
 Le **type** n'est recalculé que pour une opération créée par un relevé (`CONFIRMED`) dont le type n'a jamais été changé à la main (`isTypeLocked`) : virement interne si une règle le demande, sinon dépense ou revenu selon le signe. Une saisie, même rapprochée, garde le type choisi.
 
-Dans la liste, une règle affiche son mot-clé, puis son effet : tag, nouveau libellé et compte, ce dernier seulement si la règle en vise un. Un tag n'affiche que ses usages réels. À partir de 768 px, les actions sont à droite ; sur mobile, elles sont remplacées par des [gestes](#gestes-sur-mobile).
+Dans la liste, une règle affiche ses mots-clés, puis son effet : tag, nouveau libellé et compte, ce dernier seulement si la règle en vise un. Un tag n'affiche que ses usages réels. À partir de 768 px, les actions sont à droite ; sur mobile, elles sont remplacées par des [gestes](#gestes-sur-mobile).
 
 Les libellés et les mots-clés étant chiffrés, la base ne peut pas les chercher : le serveur déchiffre et compare les transactions par lots de 500.
 
@@ -327,6 +327,7 @@ Tout ce qui touche l'autre mouvement exige un **accès en écriture aux deux com
 - **Lignes :** libellé de substitution en titre et libellé d'origine en dessous, sinon le libellé d'origine seul.
 - **Recherche et filtres :** dates, tag, statut (Toutes, Saisies manuelles non rapprochées, Virements internes, Masquées) et texte. La recherche s'exécute sur le serveur après déchiffrement, sans tenir compte des majuscules ni des accents. Elle passe par une Server Action : **le texte cherché n'apparaît jamais dans l'adresse**.
 - Les lignes s'affichent par 50, jusqu'à 5 000.
+- **Sélection en lot :** le bouton « Sélectionner » (ordinateur comme mobile) remplace les gestes de chaque ligne par une case, et une barre fixe en bas propose, pour les opérations cochées : **Tag** (poser, changer ou, en laissant « Aucun tag », retirer), **Libellé** (poser, changer ou, en laissant le champ vide, retirer le libellé de substitution) et **Supprimer**. Chaque action ouvre une [fenêtre ou un écran](#fenêtres-et-écrans). Seules les lignes affichées se cochent (« Tout sélectionner » aussi) ; la sélection n'existe pas parmi les opérations masquées ni sur un compte archivé. Comme à la main, changer le tag ou le libellé verrouille les opérations contre les règles, et le libellé d'origine n'est jamais touché. Pour la suppression, les saisies sont effacées et les opérations importées masquées ou effacées selon le choix ; chaque opération est traitée comme seule (virement lié compris) et un refus, par exemple un virement lié à un compte archivé, est ignoré et compté dans le message sans arrêter les autres. Les opérations introuvables, masquées entre-temps ou d'un autre compte sont ignorées de même. Le serveur revérifie l'accès au compte et à chaque opération.
 - Un compte archivé se consulte sans pouvoir être modifié.
 
 ### Modifier, supprimer
@@ -401,7 +402,7 @@ La page d'accueil (`/`) réunit les comptes **courants, professionnels et d'épa
 
 ### Filtres
 
-Chaque réglage recalcule aussitôt les chiffres et les graphiques : le navigateur fait les calculs, sans nouvel appel au serveur. Les réglages ne sont pas conservés d'une visite à l'autre.
+Chaque réglage recalcule aussitôt les chiffres et les graphiques : le navigateur fait les calculs, sans nouvel appel au serveur. **Les réglages sont conservés dans le navigateur** (`localStorage`, clé `mt-finance:filtres-du-tableau-de-bord`) et retrouvés à la visite suivante : période (préréglage ou dates personnalisées), périmètre, comptes et tags décochés, et découpage de la courbe par compte. Ils ne passent jamais par l'adresse ni par le serveur, et un enregistrement abîmé ou périmé (dates devenues invalides, par exemple) est écarté champ par champ au profit des valeurs par défaut. Le serveur et la première image affichent ces valeurs par défaut, puis les réglages enregistrés s'appliquent à l'hydratation. Vider les données du site les réinitialise.
 
 | Réglage | Détail |
 |---|---|
@@ -429,6 +430,7 @@ Les flux comptent les opérations confirmées, rapprochées et saisies, hors op�
 
 - **Solde total :** solde à la clôture de chaque jour, virements internes compris. Chaque compte part de son solde initial à sa date de départ. **Avant, il n'est pas compté** et rien n'est reconstitué à rebours : la courbe fait alors une marche, **sans repère ni note**. Un compte joint compte pour son solde entier.
   - Au-dessus : le solde à la fin de la période et sa variation. La variation additionne les mouvements de la période ; **le solde initial d'un compte entré en cours de route n'en fait pas partie**, car ce n'est pas un gain. L'écran ne le précise pas.
+  - **Courbe de chaque compte :** dès deux comptes cochés, la case « Afficher la courbe de chaque compte » (ordinateur comme mobile) ajoute à la courbe du total une courbe fine par compte, avec une légende et, au survol, le solde de chacun. Un compte n'a pas de courbe avant son jour de départ. Chaque compte garde sa couleur, fixée par sa place parmi tous les comptes : décocher un compte ne change pas celle des autres. La case est mémorisée avec les autres réglages.
   - La courbe est lissée sans jamais dépasser deux jours voisins : un lissage ordinaire dessinerait des soldes qui n'ont pas existé.
   - Elle ne porte ni axe, ni date, ni montant. La ligne pointillée marque le solde de départ de la période, et un point le plus haut solde. Au survol, un trait et une infobulle donnent la date et le solde.
 - **Entrées et sorties :** une paire de barres par jour jusqu'à 45 jours, par semaine (du lundi au dimanche) jusqu'à 180, par mois au-delà. Les intervalles des extrémités sont limités à la période. Les virements internes sont exclus. Comme la courbe, le graphique ne porte ni axe, ni date, ni montant : le survol les donne. Le bouton « Afficher / Masquer le détail des flux » est mémorisé dans le `localStorage` ; le graphique est affiché par défaut.
@@ -479,7 +481,7 @@ Chaque page protégée est calculée par le serveur à la demande. Au changement
 | Solde initial d'un compte | De même, avec le signe moins. Le bouton « +/− » le pose ou le retire, car le clavier numérique de l'iPhone ne l'a pas | `AmountField` avec `isSigned` |
 | Couleur d'un tag | « # » (ajouté s'il manque) puis six caractères de 0 à 9 et de A à F, en plus du sélecteur | `ColorField` |
 | Dates, adresses email | Champs natifs du navigateur (`type="date"`, `type="email"`). Le navigateur laisse taper une adresse incomplète, mais bloque son envoi | `FormField` |
-| Noms, libellés, mots-clés, recherche | Texte libre, de longueur limitée | `FormField` |
+| Noms, libellés, mots-clés, recherche | Texte libre, de longueur limitée | `FormField`, `TextareaField` (mots-clés d'une règle) |
 
 - Le point du pavé numérique devient une virgule. Les espaces et le symbole « € » d'un montant collé sont retirés.
 - Une saisie refusée l'est **en entier**, avec une explication sous le champ. Elle n'est jamais coupée ni réinterprétée : « 1.234,56 » collé laisse le champ inchangé au lieu de devenir un autre montant. Les champs de montant n'ont donc pas de `maxLength`, qui couperait un texte collé. Au clavier, chaque touche est une saisie : ce qui s'affiche est ce qui sera enregistré.
